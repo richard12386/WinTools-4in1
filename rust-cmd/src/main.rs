@@ -244,7 +244,7 @@ fn print_banner(theme: &Theme, startup: std::time::Duration, color: bool, is_adm
     println!(
         "  {} {}{}  │  {}  │  {} {}",
         paint_bold("RUST-CMD", theme.accent, color),
-        paint("v0.2.0", theme.secondary, color),
+        paint("v0.2.1", theme.secondary, color),
         mode_badge,
         paint(&format!("tema: {}", theme.name.as_str()), theme.muted, color),
         paint("start:", theme.muted, color),

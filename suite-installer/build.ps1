@@ -1,6 +1,8 @@
 param(
     [switch]$RebuildApps,
-    [string]$ProjectsRoot = (Split-Path -Parent $PSScriptRoot)
+    [string]$ProjectsRoot = (Split-Path -Parent $PSScriptRoot),
+    [string]$RustCmdExeOverride = "",
+    [string]$RustPsExeOverride = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,8 +12,8 @@ try {
     $rustCmdDir = Join-Path $ProjectsRoot "rust-cmd"
     $rustPsDir  = Join-Path $ProjectsRoot "rust-ps"
 
-    $rustCmdExe = Join-Path $rustCmdDir "target\release\rust-cmd.exe"
-    $rustPsExe  = Join-Path $rustPsDir "target\release\rust-ps.exe"
+    $rustCmdExe = if ($RustCmdExeOverride) { $RustCmdExeOverride } else { Join-Path $rustCmdDir "target\release\rust-cmd.exe" }
+    $rustPsExe  = if ($RustPsExeOverride)  { $RustPsExeOverride }  else { Join-Path $rustPsDir "target\release\rust-ps.exe" }
 
     if ($RebuildApps -or -not (Test-Path $rustCmdExe)) {
         Write-Host "[1/5] Building rust-cmd (release)..."

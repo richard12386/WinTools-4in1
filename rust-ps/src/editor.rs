@@ -13,6 +13,7 @@ const KEY_EVENT: u16 = 0x0001;
 const ENABLE_PROCESSED_INPUT: u32 = 0x0001;
 const ENABLE_LINE_INPUT: u32 = 0x0002;
 const ENABLE_ECHO_INPUT: u32 = 0x0004;
+const ENABLE_VIRTUAL_TERMINAL_INPUT: u32 = 0x0200;
 
 const RIGHT_ALT_PRESSED: u32 = 0x0001;
 const RIGHT_CTRL_PRESSED: u32 = 0x0004;
@@ -59,6 +60,16 @@ extern "system" {
         n_length: u32,
         lp_number_of_events_read: *mut u32,
     ) -> i32;
+    fn PeekConsoleInputW(
+        h_console_input: *mut core::ffi::c_void,
+        lp_buffer: *mut InputRecord,
+        n_length: u32,
+        lp_number_of_events_read: *mut u32,
+    ) -> i32;
+    fn GetNumberOfConsoleInputEvents(
+        h_console_input: *mut core::ffi::c_void,
+        lpc_number_of_events: *mut u32,
+    ) -> i32;
 }
 
 impl InputRecord {
@@ -89,7 +100,11 @@ impl ConsoleModeGuard {
             if term::GetConsoleMode(handle, &mut mode) == 0 {
                 return None;
             }
-            let raw = mode & !(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT);
+            let raw = mode
+                & !(ENABLE_LINE_INPUT
+                    | ENABLE_ECHO_INPUT
+                    | ENABLE_PROCESSED_INPUT
+                    | ENABLE_VIRTUAL_TERMINAL_INPUT);
             let _ = term::SetConsoleMode(handle, raw);
             Some(Self {
                 handle,
@@ -151,6 +166,7 @@ pub fn read_line(
     let mut menu_dismissed = false;
     let mut force_empty_menu = false;
     let mut selected: Option<usize> = None;
+    let mut prev_cursor_row: usize = 0;
 
     let mut current_sugg = compute_current_sugg(
         &buf,
@@ -162,7 +178,7 @@ pub fn read_line(
         force_empty_menu,
     );
 
-    render_frame(
+    prev_cursor_row = render_frame(
         prompt,
         &buf,
         cursor,
@@ -174,6 +190,7 @@ pub fn read_line(
         selected,
         menu_dismissed,
         force_empty_menu,
+        prev_cursor_row,
     );
 
     loop {
@@ -207,8 +224,19 @@ pub fn read_line(
         if is_ctrl {
             match vk {
                 0x43 => {
-                    print!("\x1B[J\n");
-                    let _ = io::stdout().flush();
+                    let line: String = buf.iter().collect();
+                    let highlighted = highlight_line(&line, path_cache, theme);
+                    let mut out = String::new();
+                    if prev_cursor_row > 0 {
+                        out.push_str(&format!("\x1B[{}A", prev_cursor_row));
+                    }
+                    out.push_str("\r\x1B[J");
+                    out.push_str(prompt);
+                    out.push_str(&highlighted);
+                    out.push('\n');
+                    let mut stdout = io::stdout().lock();
+                    let _ = stdout.write_all(out.as_bytes());
+                    let _ = stdout.flush();
                     return ReadResult::Interrupted;
                 }
                 0x44 => {
@@ -234,7 +262,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -246,6 +274,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                     continue;
                 }
@@ -271,7 +300,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -283,6 +312,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                     continue;
                 }
@@ -296,7 +326,7 @@ pub fn read_line(
                 force_empty_menu = false;
                 selected = None;
                 current_sugg = SuggestionResult::default();
-                render_frame(
+                prev_cursor_row = render_frame(
                     prompt,
                     &buf,
                     cursor,
@@ -308,6 +338,7 @@ pub fn read_line(
                     selected,
                     menu_dismissed,
                     force_empty_menu,
+                    prev_cursor_row,
                 );
             }
             VK_RETURN => {
@@ -327,7 +358,7 @@ pub fn read_line(
                                 menu_dismissed,
                                 force_empty_menu,
                             );
-                            render_frame(
+                            prev_cursor_row = render_frame(
                                 prompt,
                                 &buf,
                                 cursor,
@@ -339,6 +370,7 @@ pub fn read_line(
                                 selected,
                                 menu_dismissed,
                                 force_empty_menu,
+                                prev_cursor_row,
                             );
                             continue;
                         }
@@ -347,8 +379,17 @@ pub fn read_line(
 
                 let line: String = buf.iter().collect();
                 let highlighted = highlight_line(&line, path_cache, theme);
-                print!("\r\x1B[2K{}{}\x1B[J\n", prompt, highlighted);
-                let _ = io::stdout().flush();
+                let mut out = String::new();
+                if prev_cursor_row > 0 {
+                    out.push_str(&format!("\x1B[{}A", prev_cursor_row));
+                }
+                out.push_str("\r\x1B[J");
+                out.push_str(prompt);
+                out.push_str(&highlighted);
+                out.push('\n');
+                let mut stdout = io::stdout().lock();
+                let _ = stdout.write_all(out.as_bytes());
+                let _ = stdout.flush();
                 return ReadResult::Line(line);
             }
             VK_BACK => {
@@ -368,7 +409,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -380,6 +421,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                 }
             }
@@ -399,7 +441,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -411,6 +453,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                 }
             }
@@ -427,7 +470,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -439,6 +482,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                 }
             }
@@ -455,7 +499,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -467,6 +511,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                 } else if !menu_dismissed {
                     if let Some(idx) = selected {
@@ -483,7 +528,7 @@ pub fn read_line(
                                 menu_dismissed,
                                 force_empty_menu,
                             );
-                            render_frame(
+                            prev_cursor_row = render_frame(
                                 prompt,
                                 &buf,
                                 cursor,
@@ -495,6 +540,7 @@ pub fn read_line(
                                 selected,
                                 menu_dismissed,
                                 force_empty_menu,
+                                prev_cursor_row,
                             );
                             continue;
                         }
@@ -514,7 +560,7 @@ pub fn read_line(
                             menu_dismissed,
                             force_empty_menu,
                         );
-                        render_frame(
+                        prev_cursor_row = render_frame(
                             prompt,
                             &buf,
                             cursor,
@@ -526,6 +572,7 @@ pub fn read_line(
                             selected,
                             menu_dismissed,
                             force_empty_menu,
+                            prev_cursor_row,
                         );
                     }
                 }
@@ -542,7 +589,7 @@ pub fn read_line(
                     menu_dismissed,
                     force_empty_menu,
                 );
-                render_frame(
+                prev_cursor_row = render_frame(
                     prompt,
                     &buf,
                     cursor,
@@ -554,6 +601,7 @@ pub fn read_line(
                     selected,
                     menu_dismissed,
                     force_empty_menu,
+                    prev_cursor_row,
                 );
             }
             VK_END => {
@@ -578,7 +626,7 @@ pub fn read_line(
                     menu_dismissed,
                     force_empty_menu,
                 );
-                render_frame(
+                prev_cursor_row = render_frame(
                     prompt,
                     &buf,
                     cursor,
@@ -590,6 +638,7 @@ pub fn read_line(
                     selected,
                     menu_dismissed,
                     force_empty_menu,
+                    prev_cursor_row,
                 );
             }
             VK_UP => {
@@ -599,7 +648,7 @@ pub fn read_line(
                         Some(i) => Some(i - 1),
                         None => None,
                     };
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -611,6 +660,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                     continue;
                 }
@@ -638,7 +688,7 @@ pub fn read_line(
                 force_empty_menu = false;
                 selected = None;
                 current_sugg = SuggestionResult::default();
-                render_frame(
+                prev_cursor_row = render_frame(
                     prompt,
                     &buf,
                     cursor,
@@ -650,6 +700,7 @@ pub fn read_line(
                     selected,
                     menu_dismissed,
                     force_empty_menu,
+                    prev_cursor_row,
                 );
             }
             VK_DOWN => {
@@ -667,7 +718,7 @@ pub fn read_line(
                     menu_dismissed = true;
                     selected = None;
                     current_sugg = SuggestionResult::default();
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -679,6 +730,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                     continue;
                 }
@@ -689,7 +741,7 @@ pub fn read_line(
                         None => Some(0),
                         Some(i) => Some((i + 1) % count),
                     };
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -701,6 +753,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                 }
             }
@@ -718,7 +771,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -730,6 +783,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                     continue;
                 }
@@ -746,7 +800,7 @@ pub fn read_line(
                         menu_dismissed,
                         force_empty_menu,
                     );
-                    render_frame(
+                    prev_cursor_row = render_frame(
                         prompt,
                         &buf,
                         cursor,
@@ -758,6 +812,7 @@ pub fn read_line(
                         selected,
                         menu_dismissed,
                         force_empty_menu,
+                        prev_cursor_row,
                     );
                     continue;
                 }
@@ -769,7 +824,7 @@ pub fn read_line(
                             None | Some(0) => Some(count - 1),
                             Some(i) => Some(i - 1),
                         };
-                        render_frame(
+                        prev_cursor_row = render_frame(
                             prompt,
                             &buf,
                             cursor,
@@ -781,6 +836,7 @@ pub fn read_line(
                             selected,
                             menu_dismissed,
                             force_empty_menu,
+                            prev_cursor_row,
                         );
                     } else {
                         let idx = selected.unwrap_or(0).min(current_sugg.items.len() - 1);
@@ -798,7 +854,7 @@ pub fn read_line(
                             menu_dismissed,
                             force_empty_menu,
                         );
-                        render_frame(
+                        prev_cursor_row = render_frame(
                             prompt,
                             &buf,
                             cursor,
@@ -810,12 +866,13 @@ pub fn read_line(
                             selected,
                             menu_dismissed,
                             force_empty_menu,
+                            prev_cursor_row,
                         );
                     }
                 }
             }
             _ => {
-                if u == 0 || is_ctrl {
+                if u == 0 || (is_ctrl && vk != 0) {
                     continue;
                 }
                 let ch = if (0xD800..=0xDBFF).contains(&u) {
@@ -840,11 +897,13 @@ pub fn read_line(
                     }
                 };
 
-                let repeat = key.repeat_count.max(1) as usize;
+                let repeat = key.repeat_count.clamp(1, 256) as usize;
                 for _ in 0..repeat {
                     buf.insert(cursor, ch);
                     cursor += 1;
                 }
+                drain_queued_chars(guard.handle, &mut buf, &mut cursor, &mut pending_high_surrogate);
+
                 hist_idx = None;
                 menu_dismissed = false;
                 force_empty_menu = false;
@@ -858,7 +917,7 @@ pub fn read_line(
                     menu_dismissed,
                     force_empty_menu,
                 );
-                render_frame(
+                prev_cursor_row = render_frame(
                     prompt,
                     &buf,
                     cursor,
@@ -870,10 +929,119 @@ pub fn read_line(
                     selected,
                     menu_dismissed,
                     force_empty_menu,
+                    prev_cursor_row,
                 );
             }
         }
     }
+}
+
+fn decode_key_char(
+    key: KeyEventRecord,
+    pending_high_surrogate: &mut Option<u16>,
+    allow_tab_as_space: bool,
+) -> Option<Option<char>> {
+    let ctrl_state = key.control_key_state;
+    let is_ctrl = (ctrl_state & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED)) != 0
+        && (ctrl_state & RIGHT_ALT_PRESSED) == 0;
+    let vk = key.virtual_key_code;
+    let u = key.unicode_char;
+
+    if allow_tab_as_space && (vk == VK_TAB || u == 0x09) && !is_ctrl {
+        *pending_high_surrogate = None;
+        return Some(Some(' '));
+    }
+
+    if matches!(
+        vk,
+        VK_RETURN
+            | VK_ESCAPE
+            | VK_BACK
+            | VK_DELETE
+            | VK_LEFT
+            | VK_RIGHT
+            | VK_UP
+            | VK_DOWN
+            | VK_HOME
+            | VK_END
+            | VK_TAB
+    ) {
+        return None;
+    }
+
+    if u == 0 || (is_ctrl && vk != 0) {
+        return None;
+    }
+
+    if (0xD800..=0xDBFF).contains(&u) {
+        *pending_high_surrogate = Some(u);
+        return Some(None);
+    }
+    if (0xDC00..=0xDFFF).contains(&u) {
+        if let Some(high) = pending_high_surrogate.take() {
+            let code = 0x10000 + (((high - 0xD800) as u32) << 10) + ((u - 0xDC00) as u32);
+            return Some(char::from_u32(code));
+        }
+        return Some(None);
+    }
+
+    *pending_high_surrogate = None;
+    match char::from_u32(u as u32) {
+        Some(c) if !c.is_control() => Some(Some(c)),
+        Some('\n') => Some(None),
+        _ => None,
+    }
+}
+
+fn drain_queued_chars(
+    handle: *mut core::ffi::c_void,
+    buf: &mut Vec<char>,
+    cursor: &mut usize,
+    pending_high_surrogate: &mut Option<u16>,
+) -> usize {
+    let mut drained = 0usize;
+    for _ in 0..4096 {
+        let mut pending: u32 = 0;
+        let ok = unsafe { GetNumberOfConsoleInputEvents(handle, &mut pending) };
+        if ok == 0 || pending == 0 {
+            break;
+        }
+        let mut peek = InputRecord {
+            event_type: 0,
+            _pad: 0,
+            event: [0; 4],
+        };
+        let mut count: u32 = 0;
+        if unsafe { PeekConsoleInputW(handle, &mut peek, 1, &mut count) } == 0 || count == 0 {
+            break;
+        }
+        let Some(key) = peek.as_key_event() else {
+            let mut dummy = peek;
+            let _ = unsafe { ReadConsoleInputW(handle, &mut dummy, 1, &mut count) };
+            continue;
+        };
+        if key.key_down == 0 {
+            let mut dummy = peek;
+            let _ = unsafe { ReadConsoleInputW(handle, &mut dummy, 1, &mut count) };
+            continue;
+        }
+        match decode_key_char(key, pending_high_surrogate, true) {
+            Some(opt_ch) => {
+                let mut consumed = peek;
+                let _ = unsafe { ReadConsoleInputW(handle, &mut consumed, 1, &mut count) };
+                if let Some(ch) = opt_ch {
+                    let repeat = key.repeat_count.clamp(1, 256) as usize;
+                    for _ in 0..repeat {
+                        buf.insert(*cursor, ch);
+                        *cursor += 1;
+                    }
+                    drained += repeat;
+                }
+            }
+            None => break,
+        }
+    }
+    drained
 }
 
 fn compute_current_sugg(
@@ -1002,9 +1170,51 @@ fn render_frame(
     selected: Option<usize>,
     menu_dismissed: bool,
     force_empty_menu: bool,
-) {
+    prev_cursor_row: usize,
+) -> usize {
     let (term_cols, _) = term::terminal_size();
+    let (out, next_cursor_row) = build_frame(
+        prompt,
+        buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        term_cols,
+    );
+
+    let mut stdout = io::stdout().lock();
+    let _ = stdout.write_all(out.as_bytes());
+    let _ = stdout.flush();
+    next_cursor_row
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_frame(
+    prompt: &str,
+    buf: &[char],
+    cursor: usize,
+    history: &[String],
+    path_cache: &Arc<RwLock<HashSet<String>>>,
+    theme: &Theme,
+    is_admin: bool,
+    sugg: &SuggestionResult,
+    selected: Option<usize>,
+    menu_dismissed: bool,
+    force_empty_menu: bool,
+    prev_cursor_row: usize,
+    term_cols: usize,
+) -> (String, usize) {
+    let cols = term_cols.max(1);
     let prompt_width = visual_width(prompt);
+    let buf_width = chars_width(buf);
+    let cursor_width = chars_width(&buf[..cursor.min(buf.len())]);
     let line: String = buf.iter().collect();
     let highlighted = highlight_line(&line, path_cache, theme);
 
@@ -1024,15 +1234,20 @@ fn render_frame(
         None
     };
 
-    let avail_after_buf = term_cols.saturating_sub(prompt_width + buf.len() + 1);
+    let avail_after_buf = cols.saturating_sub(prompt_width + buf_width + 1);
     let visible_ghost: Option<String> = ghost
         .or_else(|| empty_placeholder.map(|s| s.to_string()))
         .map(|g| truncate_chars(&g, avail_after_buf))
         .filter(|g| !g.is_empty());
+    let ghost_width = visible_ghost.as_deref().map(visual_width).unwrap_or(0);
+    let total_width = prompt_width + buf_width + ghost_width;
 
     let mut out = String::with_capacity(512);
     out.push_str("\x1B[?25l");
-    out.push_str("\r\x1B[2K");
+    if prev_cursor_row > 0 {
+        out.push_str(&format!("\x1B[{}A", prev_cursor_row));
+    }
+    out.push_str("\r\x1B[J");
     out.push_str(prompt);
     out.push_str(&highlighted);
 
@@ -1042,15 +1257,13 @@ fn render_frame(
         out.push_str(reset());
     }
 
-    out.push_str("\x1B[J");
-
     let mut drawn_rows = 0usize;
     let can_draw_menu = !menu_dismissed
-        && (prompt_width + buf.len() + 1 < term_cols)
+        && (total_width + 1 < cols)
         && (sugg.hint.is_some() || !sugg.items.is_empty());
 
     if can_draw_menu {
-        let max_row_width = term_cols.saturating_sub(2).max(20);
+        let max_row_width = cols.saturating_sub(2).max(20);
 
         let active_hint: Option<String> = selected
             .and_then(|i| sugg.items.get(i))
@@ -1075,13 +1288,14 @@ fn render_frame(
         }
 
         if !sugg.items.is_empty() {
+            let max_label_cap = max_row_width.saturating_sub(14).clamp(4, 28);
             let max_label_len = sugg
                 .items
                 .iter()
                 .map(|i| i.label.chars().count())
                 .max()
                 .unwrap_or(8)
-                .clamp(8, 28);
+                .clamp(4, max_label_cap);
 
             let sel_bg = (
                 theme.border.0 / 2,
@@ -1152,10 +1366,24 @@ fn render_frame(
         }
     }
 
-    if drawn_rows > 0 {
-        out.push_str(&format!("\x1B[{}A", drawn_rows));
+    if drawn_rows == 0 && total_width > 0 && total_width % cols == 0 {
+        out.push_str(" \r\x1B[K");
     }
-    let target_col = prompt_width + cursor;
+
+    let printed_end_row = if drawn_rows > 0 {
+        drawn_rows
+    } else {
+        total_width / cols
+    };
+
+    let cursor_pos = prompt_width + cursor_width;
+    let target_row = cursor_pos / cols;
+    let target_col = cursor_pos % cols;
+
+    let up_rows = printed_end_row.saturating_sub(target_row);
+    if up_rows > 0 {
+        out.push_str(&format!("\x1B[{}A", up_rows));
+    }
     out.push('\r');
     if target_col > 0 {
         out.push_str(&format!("\x1B[{}C", target_col));
@@ -1163,9 +1391,39 @@ fn render_frame(
 
     out.push_str("\x1B[?25h");
 
-    let mut stdout = io::stdout().lock();
-    let _ = stdout.write_all(out.as_bytes());
-    let _ = stdout.flush();
+    (out, target_row)
+}
+
+fn chars_width(chars: &[char]) -> usize {
+    chars.iter().map(|&c| char_width(c)).sum()
+}
+
+fn char_width(c: char) -> usize {
+    if c.is_control() {
+        return 0;
+    }
+    let cp = c as u32;
+    if (0x0300..=0x036F).contains(&cp)
+        || (0x1AB0..=0x1AFF).contains(&cp)
+        || (0x1DC0..=0x1DFF).contains(&cp)
+        || (0x20D0..=0x20FF).contains(&cp)
+        || (0xFE20..=0xFE2F).contains(&cp)
+    {
+        return 0;
+    }
+    if (0x1100..=0x115F).contains(&cp)
+        || (0x2E80..=0xA4CF).contains(&cp)
+        || (0xAC00..=0xD7A3).contains(&cp)
+        || (0xF900..=0xFAFF).contains(&cp)
+        || (0xFE10..=0xFE19).contains(&cp)
+        || (0xFE30..=0xFE6F).contains(&cp)
+        || (0xFF00..=0xFF60).contains(&cp)
+        || (0xFFE0..=0xFFE6).contains(&cp)
+        || (0x1F300..=0x1FAFF).contains(&cp)
+    {
+        return 2;
+    }
+    1
 }
 
 fn kind_badge(kind: ItemKind, theme: &Theme) -> (&'static str, (u8, u8, u8)) {
@@ -1209,7 +1467,7 @@ fn visual_width(s: &str) -> usize {
                 }
             }
         } else {
-            width += 1;
+            width += char_width(ch);
         }
     }
     width
@@ -1354,4 +1612,65 @@ fn is_known_command(word: &str, path_cache: &Arc<RwLock<HashSet<String>>>) -> bo
         return Path::new(word).exists();
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::term::ThemeName;
+
+    #[test]
+    fn wrapped_paste_moves_cursor_up_and_never_duplicates() {
+        let theme = ThemeName::PowerShell.theme();
+        let cache = Arc::new(RwLock::new(HashSet::new()));
+        let prompt = "╰─> "; // width 4
+        let sugg = SuggestionResult::default();
+
+        let buf1: Vec<char> = "a".repeat(170).chars().collect();
+        let (out1, row1) = build_frame(
+            prompt, &buf1, buf1.len(), &[], &cache, &theme, false, &sugg, None, false, false, 0, 80,
+        );
+        assert_eq!(row1, 2);
+        assert!(out1.starts_with("\x1B[?25l\r\x1B[J"));
+        assert!(out1.ends_with("\r\x1B[14C\x1B[?25h"));
+
+        let buf2: Vec<char> = "a".repeat(171).chars().collect();
+        let (out2, row2) = build_frame(
+            prompt, &buf2, buf2.len(), &[], &cache, &theme, false, &sugg, None, false, false, row1, 80,
+        );
+        assert_eq!(row2, 2);
+        assert!(out2.starts_with("\x1B[?25l\x1B[2A\r\x1B[J"));
+    }
+
+    #[test]
+    fn exact_width_boundary_commits_wrap_and_tracks_row() {
+        let theme = ThemeName::PowerShell.theme();
+        let cache = Arc::new(RwLock::new(HashSet::new()));
+        let prompt = "╰─> "; // width 4
+        let sugg = SuggestionResult::default();
+
+        let buf: Vec<char> = "x".repeat(76).chars().collect();
+        let (out, row) = build_frame(
+            prompt, &buf, buf.len(), &[], &cache, &theme, false, &sugg, None, false, false, 0, 80,
+        );
+        assert_eq!(row, 1);
+        assert!(out.contains(" \r\x1B[K"));
+        assert!(out.ends_with("\r\x1B[?25h"));
+    }
+
+    #[test]
+    fn cursor_in_middle_of_wrapped_line_returns_exact_row() {
+        let theme = ThemeName::PowerShell.theme();
+        let cache = Arc::new(RwLock::new(HashSet::new()));
+        let prompt = "╰─> "; // width 4
+        let sugg = SuggestionResult::default();
+
+        let buf: Vec<char> = "z".repeat(200).chars().collect();
+        let (out, row) = build_frame(
+            prompt, &buf, 80, &[], &cache, &theme, false, &sugg, None, false, false, 2, 80,
+        );
+        assert_eq!(row, 1);
+        assert!(out.starts_with("\x1B[?25l\x1B[2A\r\x1B[J"));
+        assert!(out.ends_with("\x1B[1A\r\x1B[4C\x1B[?25h"));
+    }
 }

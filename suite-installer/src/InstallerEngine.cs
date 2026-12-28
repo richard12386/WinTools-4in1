@@ -32,7 +32,7 @@ namespace WinToolsInstaller
         public InstallerEngine(string externalSourcesPath)
         {
             SuiteName = "WinTools 4-in-1 Suite";
-            SuiteVersion = "1.0.0";
+            SuiteVersion = "1.0.1";
             Publisher = "richard12386";
             GithubRepo = "";
             DefaultSourceMode = SourceMode.Offline;
@@ -44,7 +44,7 @@ namespace WinToolsInstaller
                     Id = "rust-cmd",
                     BinaryId = "rust-cmd",
                     DisplayName = "rust-cmd",
-                    Version = "0.2.0",
+                    Version = "0.2.1",
                     IconResource = "rust-cmd.ico",
                     AccentColor = Color.FromArgb(245, 158, 11),
                     IsAdminVariant = false
@@ -54,7 +54,7 @@ namespace WinToolsInstaller
                     Id = "rust-cmd-admin",
                     BinaryId = "rust-cmd",
                     DisplayName = "rust-cmd (Admin)",
-                    Version = "0.2.0",
+                    Version = "0.2.1",
                     IconResource = "rust-cmd-admin.ico",
                     AccentColor = Color.FromArgb(239, 68, 68),
                     IsAdminVariant = true
@@ -64,7 +64,7 @@ namespace WinToolsInstaller
                     Id = "rust-ps",
                     BinaryId = "rust-ps",
                     DisplayName = "rust-ps",
-                    Version = "0.1.0",
+                    Version = "0.1.1",
                     IconResource = "rust-ps.ico",
                     AccentColor = Color.FromArgb(56, 189, 248),
                     IsAdminVariant = false
@@ -74,7 +74,7 @@ namespace WinToolsInstaller
                     Id = "rust-ps-admin",
                     BinaryId = "rust-ps",
                     DisplayName = "rust-ps (Admin)",
-                    Version = "0.1.0",
+                    Version = "0.1.1",
                     IconResource = "rust-ps-admin.ico",
                     AccentColor = Color.FromArgb(248, 113, 113),
                     IsAdminVariant = true
