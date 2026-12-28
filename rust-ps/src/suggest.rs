@@ -4,25 +4,57 @@ use std::fs;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
-use crate::term::format_size;
+use crate::term::{format_size, UiLang};
 
 #[derive(Clone, Copy)]
 pub struct ArgSpec {
     pub value: &'static str,
-    pub desc: &'static str,
+    pub desc_en: &'static str,
+    pub desc_cz: &'static str,
+    pub desc_ru: &'static str,
     pub keywords: &'static [&'static str],
+}
+
+impl ArgSpec {
+    pub fn desc(&self, lang: UiLang) -> &'static str {
+        match lang {
+            UiLang::En => self.desc_en,
+            UiLang::Cz => self.desc_cz,
+            UiLang::Ru => self.desc_ru,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
 pub struct CmdSpec {
     pub name: &'static str,
     pub aliases: &'static [&'static str],
-    pub usage: &'static str,
-    pub desc: &'static str,
+    pub usage_en: &'static str,
+    pub usage_cz: &'static str,
+    pub desc_en: &'static str,
+    pub desc_cz: &'static str,
+    pub desc_ru: &'static str,
     pub keywords: &'static [&'static str],
     pub admin_only: bool,
     pub dirs_only: bool,
     pub args: &'static [ArgSpec],
+}
+
+impl CmdSpec {
+    pub fn desc(&self, lang: UiLang) -> &'static str {
+        match lang {
+            UiLang::En => self.desc_en,
+            UiLang::Cz => self.desc_cz,
+            UiLang::Ru => self.desc_ru,
+        }
+    }
+
+    pub fn usage(&self, lang: UiLang) -> &'static str {
+        match lang {
+            UiLang::Cz => self.usage_cz,
+            UiLang::En | UiLang::Ru => self.usage_en,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -58,39 +90,56 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-ChildItem",
         aliases: &["gci", "ls", "dir"],
-        usage: "Get-ChildItem [cesta] [-Recurse] [-Force] [-Filter *.rs]",
-        desc: "Rychly vypis souboru a slozek v adresari",
-        keywords: &["seznam", "soubory", "slozky", "obsah", "vypis", "adresar", "list"],
+        usage_en: "Get-ChildItem [path] [-Recurse] [-Force] [-Filter *.rs]",
+        usage_cz: "Get-ChildItem [cesta] [-Recurse] [-Force] [-Filter *.rs]",
+        desc_en: "Fast listing of files and folders in a directory",
+        desc_cz: "Rychly vypis souboru a slozek v adresari",
+        desc_ru: "Быстрый список файлов и папок в каталоге",
+        keywords: &[
+            "list", "files", "folders", "directory", "contents",
+            "seznam", "soubory", "slozky", "obsah", "vypis", "adresar",
+            "список", "файлы", "папки",
+        ],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Recurse", desc: "Rekurzivni souhrn vsech podslozek a velikosti", keywords: &["rekurzivni", "velikost", "podslozky", "vse"] },
-            ArgSpec { value: "-Force", desc: "Zobrazit i skryte soubory a slozky", keywords: &["skryte", "vse", "hidden"] },
-            ArgSpec { value: "-Directory", desc: "Vypsat pouze slozky", keywords: &["slozky", "adresare"] },
-            ArgSpec { value: "-File", desc: "Vypsat pouze soubory", keywords: &["soubory"] },
-            ArgSpec { value: "-Filter", desc: "Filtrovat podle vzoru (napr. -Filter *.txt)", keywords: &["filtr", "pripona", "vzor"] },
+            ArgSpec { value: "-Recurse", desc_en: "Recursive summary of all subfolders and sizes", desc_cz: "Rekurzivni souhrn vsech podslozek a velikosti", desc_ru: "Рекурсивная сводка всех подпапок и размеров", keywords: &["recursive", "size", "rekurzivni", "velikost", "podslozky", "vse"] },
+            ArgSpec { value: "-Force", desc_en: "Also show hidden files and folders", desc_cz: "Zobrazit i skryte soubory a slozky", desc_ru: "Показать скрытые файлы и папки", keywords: &["hidden", "all", "skryte", "vse"] },
+            ArgSpec { value: "-Directory", desc_en: "List folders only", desc_cz: "Vypsat pouze slozky", desc_ru: "Показать только папки", keywords: &["folders", "dirs", "slozky", "adresare"] },
+            ArgSpec { value: "-File", desc_en: "List files only", desc_cz: "Vypsat pouze soubory", desc_ru: "Показать только файлы", keywords: &["files", "soubory"] },
+            ArgSpec { value: "-Filter", desc_en: "Filter by pattern (e.g. -Filter *.txt)", desc_cz: "Filtrovat podle vzoru (napr. -Filter *.txt)", desc_ru: "Фильтр по шаблону (напр. -Filter *.txt)", keywords: &["filter", "ext", "filtr", "pripona", "vzor"] },
         ],
     },
     CmdSpec {
         name: "Set-Location",
         aliases: &["sl", "cd", "chdir"],
-        usage: "Set-Location <adresar|-|~>  (cd .. o uroven vyse, cd - zpet)",
-        desc: "Zmeni aktualni pracovni adresar",
-        keywords: &["prejit", "slozka", "adresar", "cesta", "zpet", "otevrit", "domu"],
+        usage_en: "Set-Location <folder|-|~>  (cd .. up one level, cd - back)",
+        usage_cz: "Set-Location <adresar|-|~>  (cd .. o uroven vyse, cd - zpet)",
+        desc_en: "Change the current working directory",
+        desc_cz: "Zmeni aktualni pracovni adresar",
+        desc_ru: "Меняет текущий рабочий каталог",
+        keywords: &[
+            "folder", "directory", "path", "open", "back", "home",
+            "prejit", "slozka", "adresar", "cesta", "zpet", "otevrit", "domu",
+            "папка", "каталог", "перейти",
+        ],
         admin_only: false,
         dirs_only: true,
         args: &[
-            ArgSpec { value: "..", desc: "O jednu uroven vyse (nadrazena slozka)", keywords: &["nahoru", "vyse", "zpet"] },
-            ArgSpec { value: "-", desc: "Vratit se do predchozi slozky", keywords: &["predchozi", "zpet"] },
-            ArgSpec { value: "~", desc: "Prejit do domovskeho adresare uzivatele", keywords: &["domu", "home", "uzivatel"] },
+            ArgSpec { value: "..", desc_en: "Go up one level (parent folder)", desc_cz: "O jednu uroven vyse (nadrazena slozka)", desc_ru: "На уровень выше (родительская папка)", keywords: &["up", "parent", "nahoru", "vyse", "zpet"] },
+            ArgSpec { value: "-", desc_en: "Return to the previous folder", desc_cz: "Vratit se do predchozi slozky", desc_ru: "Вернуться в предыдущую папку", keywords: &["previous", "back", "predchozi", "zpet"] },
+            ArgSpec { value: "~", desc_en: "Go to the user home directory", desc_cz: "Prejit do domovskeho adresare uzivatele", desc_ru: "Перейти в домашнюю папку пользователя", keywords: &["home", "user", "domu", "uzivatel"] },
         ],
     },
     CmdSpec {
         name: "Get-Location",
         aliases: &["gl", "pwd"],
-        usage: "Get-Location",
-        desc: "Zobrazi cestu k aktualnimu adresari",
-        keywords: &["kde", "cesta", "adresar", "aktualni", "slozka"],
+        usage_en: "Get-Location",
+        usage_cz: "Get-Location",
+        desc_en: "Show the current working directory path",
+        desc_cz: "Zobrazi cestu k aktualnimu adresari",
+        desc_ru: "Показывает путь к текущему каталогу",
+        keywords: &["where", "path", "current", "kde", "cesta", "adresar", "aktualni", "slozka", "путь", "где"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -98,23 +147,29 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Content",
         aliases: &["gc", "cat", "type"],
-        usage: "Get-Content <soubor> [-Head N] [-Tail N] [-n]",
-        desc: "Vypise obsah textoveho souboru",
-        keywords: &["precist", "zobrazit", "obsah", "soubor", "text", "cist", "otevrit"],
+        usage_en: "Get-Content <file> [-Head N] [-Tail N] [-n]",
+        usage_cz: "Get-Content <soubor> [-Head N] [-Tail N] [-n]",
+        desc_en: "Print the contents of a text file",
+        desc_cz: "Vypise obsah textoveho souboru",
+        desc_ru: "Выводит содержимое текстового файла",
+        keywords: &["read", "show", "content", "file", "text", "open", "precist", "zobrazit", "obsah", "soubor", "cist", "otevrit", "читать", "файл"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Head 20", desc: "Zobrazit jen prvnich 20 radku souboru", keywords: &["zacatek", "prvni", "radky"] },
-            ArgSpec { value: "-Tail 20", desc: "Zobrazit jen poslednich 20 radku (skvele pro logy)", keywords: &["konec", "posledni", "log"] },
-            ArgSpec { value: "-n", desc: "Zobrazit cisla radku", keywords: &["cisla", "radky"] },
+            ArgSpec { value: "-Head 20", desc_en: "Show only the first 20 lines", desc_cz: "Zobrazit jen prvnich 20 radku souboru", desc_ru: "Показать только первые 20 строк", keywords: &["head", "first", "zacatek", "prvni", "radky"] },
+            ArgSpec { value: "-Tail 20", desc_en: "Show only the last 20 lines (great for logs)", desc_cz: "Zobrazit jen poslednich 20 radku (skvele pro logy)", desc_ru: "Показать только последние 20 строк (удобно для логов)", keywords: &["tail", "last", "log", "konec", "posledni"] },
+            ArgSpec { value: "-n", desc_en: "Show line numbers", desc_cz: "Zobrazit cisla radku", desc_ru: "Показать номера строк", keywords: &["lines", "numbers", "cisla", "radky"] },
         ],
     },
     CmdSpec {
         name: "Set-Content",
         aliases: &["sc"],
-        usage: "Set-Content <soubor> <text>",
-        desc: "Zapise text do souboru (prepise puvodni obsah)",
-        keywords: &["zapsat", "ulozit", "prepsat", "soubor", "text"],
+        usage_en: "Set-Content <file> <text>",
+        usage_cz: "Set-Content <soubor> <text>",
+        desc_en: "Write text to a file (overwrites existing content)",
+        desc_cz: "Zapise text do souboru (prepise puvodni obsah)",
+        desc_ru: "Записывает текст в файл (перезаписывает содержимое)",
+        keywords: &["write", "save", "overwrite", "file", "text", "zapsat", "ulozit", "prepsat", "soubor"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -122,9 +177,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Add-Content",
         aliases: &["ac"],
-        usage: "Add-Content <soubor> <text>",
-        desc: "Pripoji novy radek na konec souboru",
-        keywords: &["pripojit", "pridat", "dopsat", "soubor", "text"],
+        usage_en: "Add-Content <file> <text>",
+        usage_cz: "Add-Content <soubor> <text>",
+        desc_en: "Append a new line to the end of a file",
+        desc_cz: "Pripoji novy radek na konec souboru",
+        desc_ru: "Добавляет новую строку в конец файла",
+        keywords: &["append", "add", "file", "text", "pripojit", "pridat", "dopsat", "soubor"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -132,73 +190,91 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Select-String",
         aliases: &["sls", "grep", "findstr"],
-        usage: "Select-String <text> [cesta] [--all]",
-        desc: "Rychle paralelni hledani textu v souborech nebo v roure",
-        keywords: &["hledat", "najit", "text", "obsah", "uvnitr", "radek", "search"],
+        usage_en: "Select-String <text> [path] [--all]",
+        usage_cz: "Select-String <text> [cesta] [--all]",
+        desc_en: "Fast parallel text search in files or piped output",
+        desc_cz: "Rychle paralelni hledani textu v souborech nebo v roure",
+        desc_ru: "Быстрый параллельный поиск текста в файлах или потоке",
+        keywords: &["search", "find", "text", "content", "line", "hledat", "najit", "obsah", "uvnitr", "radek", "поиск", "текст"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "--all", desc: "Prohledat i .git, node_modules a target", keywords: &["vse", "vsechny"] },
-            ArgSpec { value: "-Pattern", desc: "Zadani hledaneho textu", keywords: &["vzor", "text"] },
+            ArgSpec { value: "--all", desc_en: "Also search .git, node_modules, and target", desc_cz: "Prohledat i .git, node_modules a target", desc_ru: "Искать также в .git, node_modules и target", keywords: &["all", "vse", "vsechny"] },
+            ArgSpec { value: "-Pattern", desc_en: "Specify search text pattern", desc_cz: "Zadani hledaneho textu", desc_ru: "Шаблон искомого текста", keywords: &["pattern", "text", "vzor"] },
         ],
     },
     CmdSpec {
         name: "Find-File",
         aliases: &["find", "fd"],
-        usage: "Find-File <vzor> [cesta] [--all]",
-        desc: "Rychle paralelni vyhledavani souboru podle nazvu",
-        keywords: &["najit", "hledat", "vyhledat", "soubor", "kde", "search"],
+        usage_en: "Find-File <pattern> [path] [--all]",
+        usage_cz: "Find-File <vzor> [cesta] [--all]",
+        desc_en: "Fast parallel file search by name",
+        desc_cz: "Rychle paralelni vyhledavani souboru podle nazvu",
+        desc_ru: "Быстрый параллельный поиск файлов по имени",
+        keywords: &["search", "locate", "file", "where", "najit", "hledat", "vyhledat", "soubor", "kde", "найти", "файл"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "--all", desc: "Prohledat i .git, node_modules a target", keywords: &["vse", "vsechny"] },
+            ArgSpec { value: "--all", desc_en: "Also search .git, node_modules, and target", desc_cz: "Prohledat i .git, node_modules a target", desc_ru: "Искать также в .git, node_modules и target", keywords: &["all", "vse", "vsechny"] },
         ],
     },
     CmdSpec {
         name: "tree",
         aliases: &[],
-        usage: "tree [cesta] [hloubka]",
-        desc: "Barevny strom adresaru a souboru",
-        keywords: &["strom", "struktura", "slozky", "prehled", "hierarchie"],
+        usage_en: "tree [path] [depth]",
+        usage_cz: "tree [cesta] [hloubka]",
+        desc_en: "Colored directory and file tree",
+        desc_cz: "Barevny strom adresaru a souboru",
+        desc_ru: "Цветное дерево каталогов и файлов",
+        keywords: &["structure", "folders", "hierarchy", "strom", "struktura", "slozky", "prehled", "hierarchie", "дерево"],
         admin_only: false,
         dirs_only: true,
         args: &[
-            ArgSpec { value: ". 2", desc: "Aktualni slozka do hloubky 2 urovni", keywords: &["hloubka"] },
-            ArgSpec { value: ". 4", desc: "Aktualni slozka do hloubky 4 urovni", keywords: &["detail"] },
+            ArgSpec { value: ". 2", desc_en: "Current folder up to depth 2", desc_cz: "Aktualni slozka do hloubky 2 urovni", desc_ru: "Текущая папка до глубины 2", keywords: &["depth", "hloubka"] },
+            ArgSpec { value: ". 4", desc_en: "Current folder up to depth 4", desc_cz: "Aktualni slozka do hloubky 4 urovni", desc_ru: "Текущая папка до глубины 4", keywords: &["depth", "detail"] },
         ],
     },
     CmdSpec {
         name: "New-Item",
         aliases: &["ni", "mkdir", "md", "touch"],
-        usage: "New-Item <cesta> [-ItemType File|Directory]",
-        desc: "Vytvori novy soubor nebo slozku",
-        keywords: &["vytvorit", "novy", "nova", "soubor", "slozka", "adresar", "zalozit"],
+        usage_en: "New-Item <path> [-ItemType File|Directory]",
+        usage_cz: "New-Item <cesta> [-ItemType File|Directory]",
+        desc_en: "Create a new file or folder",
+        desc_cz: "Vytvori novy soubor nebo slozku",
+        desc_ru: "Создаёт новый файл или папку",
+        keywords: &["create", "new", "file", "folder", "vytvorit", "novy", "nova", "soubor", "slozka", "adresar", "zalozit", "создать"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-ItemType Directory", desc: "Vytvori novou slozku", keywords: &["slozka", "adresar"] },
-            ArgSpec { value: "-ItemType File", desc: "Vytvori prazdny soubor", keywords: &["soubor"] },
+            ArgSpec { value: "-ItemType Directory", desc_en: "Create a new folder", desc_cz: "Vytvori novou slozku", desc_ru: "Создать новую папку", keywords: &["folder", "dir", "slozka", "adresar"] },
+            ArgSpec { value: "-ItemType File", desc_en: "Create an empty file", desc_cz: "Vytvori prazdny soubor", desc_ru: "Создать пустой файл", keywords: &["file", "soubor"] },
         ],
     },
     CmdSpec {
         name: "Remove-Item",
         aliases: &["ri", "rm", "del", "erase", "rmdir", "rd"],
-        usage: "Remove-Item [-Recurse] [-Force] <cesta>",
-        desc: "Smaze soubor nebo slozku (-Recurse i neprazdnou)",
-        keywords: &["smazat", "odstranit", "vymazat", "soubor", "slozka", "delete"],
+        usage_en: "Remove-Item [-Recurse] [-Force] <path>",
+        usage_cz: "Remove-Item [-Recurse] [-Force] <cesta>",
+        desc_en: "Delete a file or folder (-Recurse for non-empty)",
+        desc_cz: "Smaze soubor nebo slozku (-Recurse i neprazdnou)",
+        desc_ru: "Удаляет файл или папку (-Recurse для непустых)",
+        keywords: &["delete", "remove", "file", "folder", "smazat", "odstranit", "vymazat", "soubor", "slozka", "удалить"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Recurse", desc: "Smaze slozku vcetne vsech podslozek a souboru", keywords: &["vse", "rekurzivni", "slozka"] },
-            ArgSpec { value: "-Force", desc: "Vynuti smazani bez potvrzeni", keywords: &["vynutit", "silou"] },
+            ArgSpec { value: "-Recurse", desc_en: "Delete folder including all subfolders and files", desc_cz: "Smaze slozku vcetne vsech podslozek a souboru", desc_ru: "Удалить папку со всеми подпапками и файлами", keywords: &["all", "recursive", "vse", "rekurzivni", "slozka"] },
+            ArgSpec { value: "-Force", desc_en: "Force deletion without confirmation", desc_cz: "Vynuti smazani bez potvrzeni", desc_ru: "Принудительное удаление без подтверждения", keywords: &["force", "vynutit", "silou"] },
         ],
     },
     CmdSpec {
         name: "Copy-Item",
         aliases: &["cpi", "cp", "copy"],
-        usage: "Copy-Item <zdroj> <cil>",
-        desc: "Zkopiruje soubor na nove misto",
-        keywords: &["kopirovat", "zkopirovat", "duplikovat", "soubor", "zaloha"],
+        usage_en: "Copy-Item <source> <destination>",
+        usage_cz: "Copy-Item <zdroj> <cil>",
+        desc_en: "Copy a file to a new location",
+        desc_cz: "Zkopiruje soubor na nove misto",
+        desc_ru: "Копирует файл в новое место",
+        keywords: &["copy", "duplicate", "file", "backup", "kopirovat", "zkopirovat", "duplikovat", "soubor", "zaloha", "копировать"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -206,9 +282,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Move-Item",
         aliases: &["mi", "mv", "move", "Rename-Item", "rni", "ren"],
-        usage: "Move-Item <zdroj> <cil>",
-        desc: "Presune nebo prejmenuje soubor ci slozku",
-        keywords: &["presunout", "prejmenovat", "rename", "soubor", "slozka"],
+        usage_en: "Move-Item <source> <destination>",
+        usage_cz: "Move-Item <zdroj> <cil>",
+        desc_en: "Move or rename a file or folder",
+        desc_cz: "Presune nebo prejmenuje soubor ci slozku",
+        desc_ru: "Перемещает или переименовывает файл или папку",
+        keywords: &["move", "rename", "file", "folder", "presunout", "prejmenovat", "soubor", "slozka", "переместить"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -216,9 +295,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Test-Path",
         aliases: &["tp"],
-        usage: "Test-Path <cesta>",
-        desc: "Overi, zda soubor nebo slozka existuje (True / False)",
-        keywords: &["existuje", "overit", "kontrola", "cesta", "soubor"],
+        usage_en: "Test-Path <path>",
+        usage_cz: "Test-Path <cesta>",
+        desc_en: "Check whether a file or folder exists (True / False)",
+        desc_cz: "Overi, zda soubor nebo slozka existuje (True / False)",
+        desc_ru: "Проверяет существование файла или папки (True / False)",
+        keywords: &["exists", "verify", "check", "path", "existuje", "overit", "kontrola", "cesta", "soubor"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -226,9 +308,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Item",
         aliases: &["gi"],
-        usage: "Get-Item <cesta>",
-        desc: "Zobrazi detailni metadata souboru nebo slozky",
-        keywords: &["detail", "velikost", "vlastnosti", "info", "soubor"],
+        usage_en: "Get-Item <path>",
+        usage_cz: "Get-Item <cesta>",
+        desc_en: "Show detailed metadata for a file or folder",
+        desc_cz: "Zobrazi detailni metadata souboru nebo slozky",
+        desc_ru: "Показывает подробные метаданные файла или папки",
+        keywords: &["detail", "size", "properties", "info", "velikost", "vlastnosti", "soubor"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -236,36 +321,45 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Process",
         aliases: &["gps", "ps"],
-        usage: "Get-Process [filtr] [-Top N] [-Mem]",
-        desc: "Nativni ultra-rychly vypis bezicich procesu (PID, RAM, vlakna)",
-        keywords: &["proces", "procesy", "programy", "bezici", "ram", "pamet", "pid", "tasklist"],
+        usage_en: "Get-Process [filter] [-Top N] [-Mem]",
+        usage_cz: "Get-Process [filtr] [-Top N] [-Mem]",
+        desc_en: "Ultra-fast native process list (PID, RAM, threads)",
+        desc_cz: "Nativni ultra-rychly vypis bezicich procesu (PID, RAM, vlakna)",
+        desc_ru: "Быстрый нативный список процессов (PID, ОЗУ, потоки)",
+        keywords: &["process", "processes", "apps", "running", "ram", "memory", "pid", "tasklist", "proces", "procesy", "programy", "bezici", "pamet", "процесс", "процессы"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Mem -Top 15", desc: "Top 15 procesu podle spotreby pameti RAM", keywords: &["ram", "pamet", "nejvic", "top"] },
-            ArgSpec { value: "-Top 20", desc: "Zobrazit prvnich 20 procesu", keywords: &["top", "limit"] },
-            ArgSpec { value: "-Mem", desc: "Seradit podle vyuziti pameti RAM", keywords: &["pamet", "ram", "seradit"] },
+            ArgSpec { value: "-Mem -Top 15", desc_en: "Top 15 processes by RAM usage", desc_cz: "Top 15 procesu podle spotreby pameti RAM", desc_ru: "Топ-15 процессов по потреблению ОЗУ", keywords: &["ram", "memory", "top", "pamet", "nejvic"] },
+            ArgSpec { value: "-Top 20", desc_en: "Show the first 20 processes", desc_cz: "Zobrazit prvnich 20 procesu", desc_ru: "Показать первые 20 процессов", keywords: &["top", "limit"] },
+            ArgSpec { value: "-Mem", desc_en: "Sort by RAM memory usage", desc_cz: "Seradit podle vyuziti pameti RAM", desc_ru: "Сортировать по использованию ОЗУ", keywords: &["ram", "memory", "sort", "pamet", "seradit"] },
         ],
     },
     CmdSpec {
         name: "Stop-Process",
         aliases: &["spps", "kill"],
-        usage: "Stop-Process -Id <PID>  nebo  Stop-Process -Name <nazev>",
-        desc: "Ukonci bezici proces podle PID nebo nazvu",
-        keywords: &["ukoncit", "zabit", "proces", "zavrit", "zaseknuty", "program", "taskkill"],
+        usage_en: "Stop-Process -Id <PID>  or  Stop-Process -Name <name>",
+        usage_cz: "Stop-Process -Id <PID>  nebo  Stop-Process -Name <nazev>",
+        desc_en: "Terminate a running process by PID or name",
+        desc_cz: "Ukonci bezici proces podle PID nebo nazvu",
+        desc_ru: "Завершает процесс по PID или имени",
+        keywords: &["kill", "stop", "terminate", "process", "close", "taskkill", "ukoncit", "zabit", "proces", "zavrit", "zaseknuty", "program", "убить", "процесс"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Name", desc: "Ukonci proces podle nazvu (napr. -Name notepad)", keywords: &["nazev", "program"] },
-            ArgSpec { value: "-Id", desc: "Ukonci proces podle cisla PID (napr. -Id 1234)", keywords: &["pid", "cislo"] },
+            ArgSpec { value: "-Name", desc_en: "Stop process by name (e.g. -Name notepad)", desc_cz: "Ukonci proces podle nazvu (napr. -Name notepad)", desc_ru: "Завершить процесс по имени", keywords: &["name", "program", "nazev"] },
+            ArgSpec { value: "-Id", desc_en: "Stop process by PID (e.g. -Id 1234)", desc_cz: "Ukonci proces podle cisla PID (napr. -Id 1234)", desc_ru: "Завершить процесс по PID", keywords: &["pid", "number", "cislo"] },
         ],
     },
     CmdSpec {
         name: "Get-Date",
         aliases: &["date"],
-        usage: "Get-Date",
-        desc: "Zobrazi aktualni datum a cas",
-        keywords: &["datum", "cas", "hodiny", "dnes", "kalendar"],
+        usage_en: "Get-Date",
+        usage_cz: "Get-Date",
+        desc_en: "Show the current date and time",
+        desc_cz: "Zobrazi aktualni datum a cas",
+        desc_ru: "Показывает текущую дату и время",
+        keywords: &["date", "time", "clock", "today", "datum", "cas", "hodiny", "dnes", "kalendar", "дата", "время"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -273,22 +367,28 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Env",
         aliases: &["env", "set"],
-        usage: "Get-Env [NAZEV]  (nastaveni: $env:VAR = 'hodnota')",
-        desc: "Vypise nebo upravi promenne prostredi",
-        keywords: &["promenne", "prostredi", "path", "nastavit"],
+        usage_en: "Get-Env [NAME]  (set: $env:VAR = 'value')",
+        usage_cz: "Get-Env [NAZEV]  (nastaveni: $env:VAR = 'hodnota')",
+        desc_en: "List or modify environment variables",
+        desc_cz: "Vypise nebo upravi promenne prostredi",
+        desc_ru: "Показывает или изменяет переменные окружения",
+        keywords: &["env", "environment", "variable", "path", "promenne", "prostredi", "nastavit"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "PATH", desc: "Zobrazi aktualni promennou PATH", keywords: &["path", "cesta"] },
-            ArgSpec { value: "USERNAME", desc: "Zobrazi jmeno uzivatele", keywords: &["uzivatel"] },
+            ArgSpec { value: "PATH", desc_en: "Show the current PATH variable", desc_cz: "Zobrazi aktualni promennou PATH", desc_ru: "Показать текущую переменную PATH", keywords: &["path", "cesta"] },
+            ArgSpec { value: "USERNAME", desc_en: "Show the current username", desc_cz: "Zobrazi jmeno uzivatele", desc_ru: "Показать имя пользователя", keywords: &["user", "uzivatel"] },
         ],
     },
     CmdSpec {
         name: "Get-Command",
         aliases: &["gcm", "which"],
-        usage: "Get-Command <nazev_prikazu>",
-        desc: "Zjisti, odkud se prikaz spousti (vestaveny / cesta k .exe)",
-        keywords: &["kde", "prikaz", "cesta", "exe", "najit"],
+        usage_en: "Get-Command <command_name>",
+        usage_cz: "Get-Command <nazev_prikazu>",
+        desc_en: "Find where a command is executed from (builtin / .exe path)",
+        desc_cz: "Zjisti, odkud se prikaz spousti (vestaveny / cesta k .exe)",
+        desc_ru: "Показывает, откуда запускается команда (встроенная / .exe)",
+        keywords: &["where", "command", "path", "exe", "find", "kde", "prikaz", "cesta", "najit"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -296,9 +396,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Measure-Command",
         aliases: &[],
-        usage: "Measure-Command <prikaz>",
-        desc: "Zmeri presnou dobu behu zadaneho prikazu",
-        keywords: &["cas", "zmerit", "rychlost", "doba", "benchmark"],
+        usage_en: "Measure-Command <command>",
+        usage_cz: "Measure-Command <prikaz>",
+        desc_en: "Measure the exact execution time of a command",
+        desc_cz: "Zmeri presnou dobu behu zadaneho prikazu",
+        desc_ru: "Измеряет точное время выполнения команды",
+        keywords: &["time", "measure", "speed", "duration", "benchmark", "cas", "zmerit", "rychlost", "doba"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -306,9 +409,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-SystemInfo",
         aliases: &["sys", "sysinfo"],
-        usage: "Get-SystemInfo",
-        desc: "Systemovy prehled, rezim opravneni (Admin/Standard) a cas behu",
-        keywords: &["system", "info", "informace", "pc", "pocitac", "prava", "stav"],
+        usage_en: "Get-SystemInfo",
+        usage_cz: "Get-SystemInfo",
+        desc_en: "System overview, privilege mode (Admin/Standard), and uptime",
+        desc_cz: "Systemovy prehled, rezim opravneni (Admin/Standard) a cas behu",
+        desc_ru: "Сводка системы, права (Admin/Standard) и время работы",
+        keywords: &["system", "info", "pc", "status", "admin", "informace", "pocitac", "prava", "stav", "система"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -316,37 +422,68 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "bench",
         aliases: &[],
-        usage: "bench [-Runs N] [prikaz]",
-        desc: "Porovna rychlost Rust PowerShell vs Windows powershell.exe",
-        keywords: &["rychlost", "test", "benchmark", "mereni", "porovnani", "vykon"],
+        usage_en: "bench [-Runs N] [command]",
+        usage_cz: "bench [-Runs N] [prikaz]",
+        desc_en: "Compare Rust PowerShell speed vs Windows powershell.exe",
+        desc_cz: "Porovna rychlost Rust PowerShell vs Windows powershell.exe",
+        desc_ru: "Сравнивает скорость Rust PowerShell с powershell.exe",
+        keywords: &["speed", "test", "benchmark", "performance", "rychlost", "mereni", "porovnani", "vykon", "скорость"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Runs 5", desc: "Spustit 5 opakovani pro presnejsi prumer", keywords: &["opakovani", "pocet"] },
+            ArgSpec { value: "-Runs 5", desc_en: "Run 5 iterations for a more accurate average", desc_cz: "Spustit 5 opakovani pro presnejsi prumer", desc_ru: "Выполнить 5 прогонов для точного среднего", keywords: &["runs", "count", "opakovani", "pocet"] },
         ],
     },
     CmdSpec {
         name: "theme",
         aliases: &[],
-        usage: "theme <powershell|cyber|amber|matrix|nord>",
-        desc: "Zmeni barevne tema terminalu",
-        keywords: &["barva", "barvy", "vzhled", "motiv", "design", "styl"],
+        usage_en: "theme <powershell|cyber|amber|matrix|nord>",
+        usage_cz: "theme <powershell|cyber|amber|matrix|nord>",
+        desc_en: "Change the terminal color theme",
+        desc_cz: "Zmeni barevne tema terminalu",
+        desc_ru: "Меняет цветовую тему терминала",
+        keywords: &["color", "colors", "appearance", "style", "barva", "barvy", "vzhled", "motiv", "design", "styl", "тема", "цвет"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "powershell", desc: "Modro-oranzove tema Rust PowerShell (vychozi)", keywords: &["modra", "vychozi"] },
-            ArgSpec { value: "cyber", desc: "Neonove modro-fialove tema", keywords: &["fialova", "neon"] },
-            ArgSpec { value: "amber", desc: "Teple oranzovo-zlate retro tema", keywords: &["oranzova", "zlata"] },
-            ArgSpec { value: "matrix", desc: "Zelene hackerske tema", keywords: &["zelena", "hacker"] },
-            ArgSpec { value: "nord", desc: "Klidne severske pastelove tema", keywords: &["klidne", "pastelove"] },
+            ArgSpec { value: "powershell", desc_en: "Blue-orange Rust PowerShell theme (default)", desc_cz: "Modro-oranzove tema Rust PowerShell (vychozi)", desc_ru: "Сине-оранжевая тема Rust PowerShell (по умолчанию)", keywords: &["blue", "default", "modra", "vychozi"] },
+            ArgSpec { value: "cyber", desc_en: "Neon cyan-violet theme", desc_cz: "Neonove modro-fialove tema", desc_ru: "Неоновая сине-фиолетовая тема", keywords: &["violet", "neon", "fialova"] },
+            ArgSpec { value: "amber", desc_en: "Warm orange-gold retro theme", desc_cz: "Teple oranzovo-zlate retro tema", desc_ru: "Тёплая оранжево-золотая ретро-тема", keywords: &["orange", "gold", "oranzova", "zlata"] },
+            ArgSpec { value: "matrix", desc_en: "Green hacker theme", desc_cz: "Zelene hackerske tema", desc_ru: "Зелёная хакерская тема", keywords: &["green", "hacker", "zelena"] },
+            ArgSpec { value: "nord", desc_en: "Calm Nordic pastel theme", desc_cz: "Klidne severske pastelove tema", desc_ru: "Спокойная скандинавская пастельная тема", keywords: &["calm", "pastel", "klidne", "pastelove"] },
+        ],
+    },
+    CmdSpec {
+        name: "lang",
+        aliases: &[],
+        usage_en: "lang <auto|en|cz|ru>",
+        usage_cz: "lang <auto|en|cz|ru>",
+        desc_en: "Switch UI & suggestion language (auto follows Windows language)",
+        desc_cz: "Prepne jazyk rozhrani a napovedy (auto podle Windows)",
+        desc_ru: "Меняет язык интерфейса и подсказок (auto по Windows)",
+        keywords: &[
+            "language", "locale", "english", "czech", "russian", "translate",
+            "jazyk", "anglictina", "cestina", "rustina",
+            "язык", "английский", "чешский", "русский",
+        ],
+        admin_only: false,
+        dirs_only: false,
+        args: &[
+            ArgSpec { value: "auto", desc_en: "Follow Windows system UI language", desc_cz: "Podle jazyka systemu Windows", desc_ru: "Автоматически по языку Windows", keywords: &["system", "default", "systemovy", "vychozi"] },
+            ArgSpec { value: "en", desc_en: "English", desc_cz: "Anglictina", desc_ru: "Английский", keywords: &["english", "anglictina"] },
+            ArgSpec { value: "cz", desc_en: "Czech (Cestina)", desc_cz: "Cestina", desc_ru: "Чешский", keywords: &["czech", "cestina"] },
+            ArgSpec { value: "ru", desc_en: "Russian (Русский)", desc_cz: "Rustina", desc_ru: "Русский", keywords: &["russian", "rustina"] },
         ],
     },
     CmdSpec {
         name: "admin",
         aliases: &["sudo", "elevate"],
-        usage: "admin [prikaz]",
-        desc: "Otevre Rust PowerShell jako Administrator nebo spusti prikaz s pravy spravce",
-        keywords: &["spravce", "administrator", "prava", "zvysit", "root", "uac"],
+        usage_en: "admin [command]",
+        usage_cz: "admin [prikaz]",
+        desc_en: "Open Rust PowerShell as Administrator or run a command elevated",
+        desc_cz: "Otevre Rust PowerShell jako Administrator nebo spusti prikaz s pravy spravce",
+        desc_ru: "Открывает Rust PowerShell от администратора или запускает команду",
+        keywords: &["administrator", "root", "uac", "elevate", "sudo", "spravce", "prava", "zvysit", "админ", "права"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -354,9 +491,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "ps-exec",
         aliases: &["pwsh-raw"],
-        usage: "ps-exec <powershell_prikaz>",
-        desc: "Vynuti spusteni prikazu primo v klasickem Windows powershell.exe",
-        keywords: &["powershell", "klasicky", "vynutit", "skript"],
+        usage_en: "ps-exec <powershell_command>",
+        usage_cz: "ps-exec <powershell_prikaz>",
+        desc_en: "Force execution inside classic Windows powershell.exe",
+        desc_cz: "Vynuti spusteni prikazu primo v klasickem Windows powershell.exe",
+        desc_ru: "Принудительно выполнить в классическом powershell.exe",
+        keywords: &["powershell", "classic", "force", "script", "klasicky", "vynutit", "skript"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -364,9 +504,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Clear-Host",
         aliases: &["cls", "clear"],
-        usage: "Clear-Host",
-        desc: "Vycisti obrazovku terminalu (zkratka: Ctrl+L)",
-        keywords: &["vycistit", "smazat", "obrazovka", "uklidit"],
+        usage_en: "Clear-Host",
+        usage_cz: "Clear-Host",
+        desc_en: "Clear the terminal screen (shortcut: Ctrl+L)",
+        desc_cz: "Vycisti obrazovku terminalu (zkratka: Ctrl+L)",
+        desc_ru: "Очищает экран терминала (Ctrl+L)",
+        keywords: &["clear", "clean", "screen", "vycistit", "smazat", "obrazovka", "uklidit", "очистить"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -374,23 +517,29 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Write-Output",
         aliases: &["Write-Host", "echo"],
-        usage: "Write-Output <text>  (podporuje $env:VAR, $PWD, $HOME)",
-        desc: "Vypise text nebo hodnotu promenne",
-        keywords: &["vypsat", "text", "tisk", "promenna"],
+        usage_en: "Write-Output <text>  (supports $env:VAR, $PWD, $HOME)",
+        usage_cz: "Write-Output <text>  (podporuje $env:VAR, $PWD, $HOME)",
+        desc_en: "Print text or a variable value",
+        desc_cz: "Vypise text nebo hodnotu promenne",
+        desc_ru: "Выводит текст или значение переменной",
+        keywords: &["print", "text", "output", "variable", "vypsat", "tisk", "promenna"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "$PWD", desc: "Aktualni pracovni adresar", keywords: &["cesta", "adresar"] },
-            ArgSpec { value: "$HOME", desc: "Domovska slozka uzivatele", keywords: &["domu", "uzivatel"] },
-            ArgSpec { value: "$env:PATH", desc: "Hodnota systemove promenne PATH", keywords: &["path"] },
+            ArgSpec { value: "$PWD", desc_en: "Current working directory", desc_cz: "Aktualni pracovni adresar", desc_ru: "Текущий рабочий каталог", keywords: &["path", "dir", "cesta", "adresar"] },
+            ArgSpec { value: "$HOME", desc_en: "User home directory", desc_cz: "Domovska slozka uzivatele", desc_ru: "Домашняя папка пользователя", keywords: &["home", "user", "domu", "uzivatel"] },
+            ArgSpec { value: "$env:PATH", desc_en: "Value of system PATH variable", desc_cz: "Hodnota systemove promenne PATH", desc_ru: "Значение системной переменной PATH", keywords: &["path"] },
         ],
     },
     CmdSpec {
         name: "Get-History",
         aliases: &["history", "h"],
-        usage: "Get-History",
-        desc: "Zobrazi historii drive spustenych prikazu",
-        keywords: &["historie", "predchozi", "stare", "prikazy"],
+        usage_en: "Get-History",
+        usage_cz: "Get-History",
+        desc_en: "Show history of previously executed commands",
+        desc_cz: "Zobrazi historii drive spustenych prikazu",
+        desc_ru: "Показывает историю выполненных команд",
+        keywords: &["history", "previous", "commands", "historie", "predchozi", "stare", "prikazy", "история"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -398,9 +547,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "whoami",
         aliases: &[],
-        usage: "whoami",
-        desc: "Vypise aktualniho uzivatele a nazev pocitace",
-        keywords: &["uzivatel", "kdo", "jmeno", "ucet"],
+        usage_en: "whoami",
+        usage_cz: "whoami",
+        desc_en: "Print the current user and computer name",
+        desc_cz: "Vypise aktualniho uzivatele a nazev pocitace",
+        desc_ru: "Показывает текущего пользователя и имя ПК",
+        keywords: &["user", "who", "account", "uzivatel", "kdo", "jmeno", "ucet"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -408,9 +560,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "hostname",
         aliases: &[],
-        usage: "hostname",
-        desc: "Vypise sitovy nazev tohoto pocitace",
-        keywords: &["pocitac", "nazev", "host", "jmeno"],
+        usage_en: "hostname",
+        usage_cz: "hostname",
+        desc_en: "Print the network name of this computer",
+        desc_cz: "Vypise sitovy nazev tohoto pocitace",
+        desc_ru: "Показывает сетевое имя этого компьютера",
+        keywords: &["computer", "host", "name", "pocitac", "nazev", "jmeno"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -418,9 +573,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Help",
         aliases: &["help"],
-        usage: "Get-Help",
-        desc: "Zobrazi prehled vsech vestavenych prikazu a zkratek",
-        keywords: &["napoveda", "pomoc", "prikazy", "jak", "nevim", "manual"],
+        usage_en: "Get-Help",
+        usage_cz: "Get-Help",
+        desc_en: "Show all built-in commands and shortcuts",
+        desc_cz: "Zobrazi prehled vsech vestavenych prikazu a zkratek",
+        desc_ru: "Показывает все встроенные команды и клавиши",
+        keywords: &["help", "manual", "commands", "napoveda", "pomoc", "prikazy", "jak", "nevim", "помощь", "справка"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -428,9 +586,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "exit",
         aliases: &["quit"],
-        usage: "exit [kod]",
-        desc: "Zavre okno Rust PowerShell",
-        keywords: &["ukoncit", "zavrit", "konec", "odejit"],
+        usage_en: "exit [code]",
+        usage_cz: "exit [kod]",
+        desc_en: "Close the Rust PowerShell window",
+        desc_cz: "Zavre okno Rust PowerShell",
+        desc_ru: "Закрывает окно Rust PowerShell",
+        keywords: &["close", "quit", "leave", "ukoncit", "zavrit", "konec", "odejit", "выход"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -439,69 +600,87 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Service",
         aliases: &["gsv"],
-        usage: "Get-Service [nazev]",
-        desc: "Vypise systemove sluzby Windows a jejich stav (Running/Stopped)",
-        keywords: &["sluzba", "sluzby", "service", "stav", "windows"],
+        usage_en: "Get-Service [name]",
+        usage_cz: "Get-Service [nazev]",
+        desc_en: "List Windows system services and status (Running/Stopped)",
+        desc_cz: "Vypise systemove sluzby Windows a jejich stav (Running/Stopped)",
+        desc_ru: "Показывает службы Windows и их статус (Running/Stopped)",
+        keywords: &["service", "services", "status", "windows", "sluzba", "sluzby", "stav", "службы", "служба"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "| Where-Object { $_.Status -eq 'Running' }", desc: "Jen aktualne bezici sluzby", keywords: &["bezici", "aktivni"] },
+            ArgSpec { value: "| Where-Object { $_.Status -eq 'Running' }", desc_en: "Show currently running services only", desc_cz: "Jen aktualne bezici sluzby", desc_ru: "Только запущенные службы", keywords: &["running", "active", "bezici", "aktivni"] },
         ],
     },
     CmdSpec {
         name: "Restart-Service",
         aliases: &[],
-        usage: "Restart-Service -Name <nazev_sluzby>",
-        desc: "Restartuje systemovou sluzbu Windows",
-        keywords: &["sluzba", "sluzby", "restart", "restartovat", "service"],
+        usage_en: "Restart-Service -Name <service_name>",
+        usage_cz: "Restart-Service -Name <nazev_sluzby>",
+        desc_en: "Restart a Windows system service",
+        desc_cz: "Restartuje systemovou sluzbu Windows",
+        desc_ru: "Перезапускает системную службу Windows",
+        keywords: &["service", "services", "restart", "sluzba", "sluzby", "restartovat", "службы"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Name", desc: "Nazev sluzby k restartovani", keywords: &["nazev"] },
+            ArgSpec { value: "-Name", desc_en: "Name of the service to restart", desc_cz: "Nazev sluzby k restartovani", desc_ru: "Имя службы для перезапуска", keywords: &["name", "nazev"] },
         ],
     },
     CmdSpec {
         name: "Start-Service",
         aliases: &[],
-        usage: "Start-Service -Name <nazev_sluzby>",
-        desc: "Spusti zastavenou systemovou sluzbu",
-        keywords: &["sluzba", "spustit", "zapnout", "service"],
+        usage_en: "Start-Service -Name <service_name>",
+        usage_cz: "Start-Service -Name <nazev_sluzby>",
+        desc_en: "Start a stopped Windows service",
+        desc_cz: "Spusti zastavenou systemovou sluzbu",
+        desc_ru: "Запускает остановленную службу Windows",
+        keywords: &["service", "start", "sluzba", "spustit", "zapnout", "службы"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Name", desc: "Nazev sluzby ke spusteni", keywords: &["nazev"] },
+            ArgSpec { value: "-Name", desc_en: "Name of the service to start", desc_cz: "Nazev sluzby ke spusteni", desc_ru: "Имя службы для запуска", keywords: &["name", "nazev"] },
         ],
     },
     CmdSpec {
         name: "Stop-Service",
         aliases: &[],
-        usage: "Stop-Service -Name <nazev_sluzby>",
-        desc: "Zastavi bezici systemovou sluzbu",
-        keywords: &["sluzba", "zastavit", "vypnout", "service"],
+        usage_en: "Stop-Service -Name <service_name>",
+        usage_cz: "Stop-Service -Name <nazev_sluzby>",
+        desc_en: "Stop a running Windows service",
+        desc_cz: "Zastavi bezici systemovou sluzbu",
+        desc_ru: "Останавливает запущенную службу Windows",
+        keywords: &["service", "stop", "sluzba", "zastavit", "vypnout", "службы"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Name", desc: "Nazev sluzby k zastaveni", keywords: &["nazev"] },
+            ArgSpec { value: "-Name", desc_en: "Name of the service to stop", desc_cz: "Nazev sluzby k zastaveni", desc_ru: "Имя службы для остановки", keywords: &["name", "nazev"] },
         ],
     },
     CmdSpec {
         name: "Get-NetIPAddress",
         aliases: &[],
-        usage: "Get-NetIPAddress [-AddressFamily IPv4]",
-        desc: "Zobrazi IP adresy vsech sitovych rozhrani",
-        keywords: &["ip", "sit", "adresa", "internet", "wifi", "ethernet"],
+        usage_en: "Get-NetIPAddress [-AddressFamily IPv4]",
+        usage_cz: "Get-NetIPAddress [-AddressFamily IPv4]",
+        desc_en: "Show IP addresses for all network interfaces",
+        desc_cz: "Zobrazi IP adresy vsech sitovych rozhrani",
+        desc_ru: "Показывает IP-адреса всех сетевых интерфейсов",
+        keywords: &["ip", "network", "address", "internet", "wifi", "ethernet", "sit", "adresa", "сеть"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-AddressFamily IPv4", desc: "Pouze IPv4 adresy", keywords: &["ipv4"] },
+            ArgSpec { value: "-AddressFamily IPv4", desc_en: "IPv4 addresses only", desc_cz: "Pouze IPv4 adresy", desc_ru: "Только адреса IPv4", keywords: &["ipv4"] },
         ],
     },
     CmdSpec {
         name: "Get-NetAdapter",
         aliases: &[],
-        usage: "Get-NetAdapter",
-        desc: "Zobrazi sitove karty (Wi-Fi, Ethernet), rychlost a stav",
-        keywords: &["sit", "karta", "wifi", "ethernet", "adapter", "mac"],
+        usage_en: "Get-NetAdapter",
+        usage_cz: "Get-NetAdapter",
+        desc_en: "Show network adapters (Wi-Fi, Ethernet), speed, and status",
+        desc_cz: "Zobrazi sitove karty (Wi-Fi, Ethernet), rychlost a stav",
+        desc_ru: "Показывает сетевые адаптеры, скорость и статус",
+        keywords: &["network", "wifi", "ethernet", "adapter", "mac", "sit", "karta", "сеть"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -509,34 +688,43 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Test-NetConnection",
         aliases: &["tnc"],
-        usage: "Test-NetConnection <server> [-Port 443]",
-        desc: "Otestuje dostupnost serveru a konkretniho TCP portu",
-        keywords: &["sit", "port", "test", "spojeni", "ping", "internet", "diagnostika"],
+        usage_en: "Test-NetConnection <server> [-Port 443]",
+        usage_cz: "Test-NetConnection <server> [-Port 443]",
+        desc_en: "Test server reachability and a specific TCP port",
+        desc_cz: "Otestuje dostupnost serveru a konkretniho TCP portu",
+        desc_ru: "Проверяет доступность сервера и TCP-порта",
+        keywords: &["network", "port", "test", "ping", "internet", "sit", "spojeni", "diagnostika", "сеть", "порт"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "8.8.8.8", desc: "Test spojeni na Google DNS", keywords: &["google", "internet"] },
-            ArgSpec { value: "google.com -Port 443", desc: "Test HTTPS portu 443", keywords: &["https", "port", "web"] },
+            ArgSpec { value: "8.8.8.8", desc_en: "Test connectivity to Google DNS", desc_cz: "Test spojeni na Google DNS", desc_ru: "Тест соединения с Google DNS", keywords: &["google", "internet"] },
+            ArgSpec { value: "google.com -Port 443", desc_en: "Test HTTPS port 443", desc_cz: "Test HTTPS portu 443", desc_ru: "Тест HTTPS-порта 443", keywords: &["https", "port", "web"] },
         ],
     },
     CmdSpec {
         name: "Get-NetTCPConnection",
         aliases: &[],
-        usage: "Get-NetTCPConnection [-State Listen]",
-        desc: "Vypise otevrene TCP porty a aktivni pripojeni (PowerShell netstat)",
-        keywords: &["port", "porty", "tcp", "sit", "pripojeni", "netstat"],
+        usage_en: "Get-NetTCPConnection [-State Listen]",
+        usage_cz: "Get-NetTCPConnection [-State Listen]",
+        desc_en: "List open TCP ports and active connections (PS netstat)",
+        desc_cz: "Vypise otevrene TCP porty a aktivni pripojeni (PowerShell netstat)",
+        desc_ru: "Показывает открытые TCP-порты и соединения",
+        keywords: &["port", "ports", "tcp", "network", "netstat", "porty", "sit", "pripojeni", "порт"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-State Listen", desc: "Zobrazi jen naslouchajici (otevrene) porty", keywords: &["otevrene", "listen"] },
+            ArgSpec { value: "-State Listen", desc_en: "Show listening (open) ports only", desc_cz: "Zobrazi jen naslouchajici (otevrene) porty", desc_ru: "Только прослушиваемые (открытые) порты", keywords: &["open", "listen", "otevrene"] },
         ],
     },
     CmdSpec {
         name: "Get-Volume",
         aliases: &[],
-        usage: "Get-Volume",
-        desc: "Zobrazi disky, pismena jednotek, volne misto a zdravi",
-        keywords: &["disk", "disky", "misto", "volne", "kapacita", "ssd", "hdd", "velikost"],
+        usage_en: "Get-Volume",
+        usage_cz: "Get-Volume",
+        desc_en: "Show drives, letters, free space, and health",
+        desc_cz: "Zobrazi disky, pismena jednotek, volne misto a zdravi",
+        desc_ru: "Показывает диски, буквы, свободное место и здоровье",
+        keywords: &["disk", "drives", "space", "free", "ssd", "hdd", "disky", "misto", "volne", "kapacita", "velikost", "диск"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -544,9 +732,12 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-Disk",
         aliases: &[],
-        usage: "Get-Disk",
-        desc: "Zobrazi fyzicke disky, velikost a jejich stav",
-        keywords: &["disk", "disky", "ssd", "hdd", "hardware", "zdravi"],
+        usage_en: "Get-Disk",
+        usage_cz: "Get-Disk",
+        desc_en: "Show physical disks, size, and health status",
+        desc_cz: "Zobrazi fyzicke disky, velikost a jejich stav",
+        desc_ru: "Показывает физические диски, размер и статус",
+        keywords: &["disk", "drives", "ssd", "hdd", "hardware", "health", "disky", "zdravi", "диск"],
         admin_only: true,
         dirs_only: false,
         args: &[],
@@ -554,99 +745,123 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Get-ExecutionPolicy",
         aliases: &[],
-        usage: "Get-ExecutionPolicy [-List]",
-        desc: "Zobrazi aktualni politiku spousteni PowerShell skriptu",
-        keywords: &["politika", "skript", "ps1", "opravneni", "povolit"],
+        usage_en: "Get-ExecutionPolicy [-List]",
+        usage_cz: "Get-ExecutionPolicy [-List]",
+        desc_en: "Show current PowerShell script execution policy",
+        desc_cz: "Zobrazi aktualni politiku spousteni PowerShell skriptu",
+        desc_ru: "Показывает политику выполнения скриптов PowerShell",
+        keywords: &["policy", "script", "ps1", "politika", "skript", "opravneni", "povolit"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-List", desc: "Zobrazi politiku pro vsechny urovne", keywords: &["seznam", "vse"] },
+            ArgSpec { value: "-List", desc_en: "Show policy for all scopes", desc_cz: "Zobrazi politiku pro vsechny urovne", desc_ru: "Показать политику для всех уровней", keywords: &["list", "all", "seznam", "vse"] },
         ],
     },
     CmdSpec {
         name: "Set-ExecutionPolicy",
         aliases: &[],
-        usage: "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser",
-        desc: "Povoli nebo omezi spousteni .ps1 skriptu",
-        keywords: &["povolit", "skript", "ps1", "politika", "nastavit"],
+        usage_en: "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser",
+        usage_cz: "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser",
+        desc_en: "Allow or restrict running .ps1 scripts",
+        desc_cz: "Povoli nebo omezi spousteni .ps1 skriptu",
+        desc_ru: "Разрешить или ограничить запуск .ps1 скриптов",
+        keywords: &["allow", "script", "ps1", "policy", "povolit", "skript", "politika", "nastavit"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "RemoteSigned -Scope CurrentUser", desc: "Bezpecne povoli lokalni skripty pro aktualniho uzivatele", keywords: &["povolit", "bezpecne", "uzivatel"] },
-            ArgSpec { value: "Restricted", desc: "Zakaze spousteni skriptu", keywords: &["zakazat"] },
+            ArgSpec { value: "RemoteSigned -Scope CurrentUser", desc_en: "Safely allow local scripts for the current user", desc_cz: "Bezpecne povoli lokalni skripty pro aktualniho uzivatele", desc_ru: "Безопасно разрешить локальные скрипты для пользователя", keywords: &["allow", "safe", "povolit", "bezpecne", "uzivatel"] },
+            ArgSpec { value: "Restricted", desc_en: "Disallow running scripts", desc_cz: "Zakaze spousteni skriptu", desc_ru: "Запретить запуск скриптов", keywords: &["block", "zakazat"] },
         ],
     },
     CmdSpec {
         name: "Invoke-WebRequest",
         aliases: &["iwr"],
-        usage: "Invoke-WebRequest -Uri <URL> [-OutFile soubor]",
-        desc: "Stahne webovou stranku nebo soubor z internetu",
-        keywords: &["stahnout", "web", "http", "url", "download", "api"],
+        usage_en: "Invoke-WebRequest -Uri <URL> [-OutFile file]",
+        usage_cz: "Invoke-WebRequest -Uri <URL> [-OutFile soubor]",
+        desc_en: "Download a web page or file from the internet",
+        desc_cz: "Stahne webovou stranku nebo soubor z internetu",
+        desc_ru: "Скачивает веб-страницу или файл из интернета",
+        keywords: &["download", "web", "http", "url", "api", "stahnout", "скачать"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Uri", desc: "Cilova URL adresa", keywords: &["url", "adresa"] },
-            ArgSpec { value: "-OutFile", desc: "Cesta, kam ulozit stazeny soubor", keywords: &["ulozit", "soubor"] },
+            ArgSpec { value: "-Uri", desc_en: "Target URL address", desc_cz: "Cilova URL adresa", desc_ru: "Целевой URL-адрес", keywords: &["url", "address", "adresa"] },
+            ArgSpec { value: "-OutFile", desc_en: "Destination path for downloaded file", desc_cz: "Cesta, kam ulozit stazeny soubor", desc_ru: "Путь для сохранения файла", keywords: &["save", "file", "ulozit", "soubor"] },
         ],
     },
     CmdSpec {
         name: "Get-FileHash",
         aliases: &[],
-        usage: "Get-FileHash <soubor> [-Algorithm SHA256]",
-        desc: "Spocita kontrolni soucet (hash) souboru pro overeni integrity",
-        keywords: &["hash", "sha256", "md5", "overit", "soucet", "kontrola"],
+        usage_en: "Get-FileHash <file> [-Algorithm SHA256]",
+        usage_cz: "Get-FileHash <soubor> [-Algorithm SHA256]",
+        desc_en: "Compute a file checksum hash to verify integrity",
+        desc_cz: "Spocita kontrolni soucet (hash) souboru pro overeni integrity",
+        desc_ru: "Вычисляет контрольную сумму (хеш) файла",
+        keywords: &["hash", "sha256", "md5", "checksum", "verify", "overit", "soucet", "kontrola"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Algorithm SHA256", desc: "Vychozi bezpecny hash SHA256", keywords: &["sha256"] },
-            ArgSpec { value: "-Algorithm MD5", desc: "Klasicky hash MD5", keywords: &["md5"] },
+            ArgSpec { value: "-Algorithm SHA256", desc_en: "Default secure SHA256 hash", desc_cz: "Vychozi bezpecny hash SHA256", desc_ru: "Безопасный хеш SHA256 по умолчанию", keywords: &["sha256"] },
+            ArgSpec { value: "-Algorithm MD5", desc_en: "Legacy MD5 hash", desc_cz: "Klasicky hash MD5", desc_ru: "Классический хеш MD5", keywords: &["md5"] },
         ],
     },
     CmdSpec {
         name: "Compress-Archive",
         aliases: &[],
-        usage: "Compress-Archive -Path <zdroj> -DestinationPath <archiv.zip>",
-        desc: "Zabali soubory nebo slozku do ZIP archivu",
-        keywords: &["zip", "zabalit", "archiv", "komprese", "komprimovat"],
+        usage_en: "Compress-Archive -Path <source> -DestinationPath <archive.zip>",
+        usage_cz: "Compress-Archive -Path <zdroj> -DestinationPath <archiv.zip>",
+        desc_en: "Pack files or folders into a ZIP archive",
+        desc_cz: "Zabali soubory nebo slozku do ZIP archivu",
+        desc_ru: "Упаковывает файлы или папку в ZIP-архив",
+        keywords: &["zip", "archive", "compress", "zabalit", "archiv", "komprese", "komprimovat"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Path", desc: "Co se ma zabalit", keywords: &["zdroj"] },
-            ArgSpec { value: "-DestinationPath", desc: "Nazev vysledneho .zip souboru", keywords: &["cil", "zip"] },
+            ArgSpec { value: "-Path", desc_en: "Source files or folder to pack", desc_cz: "Co se ma zabalit", desc_ru: "Файлы или папка для упаковки", keywords: &["source", "zdroj"] },
+            ArgSpec { value: "-DestinationPath", desc_en: "Output .zip file path", desc_cz: "Nazev vysledneho .zip souboru", desc_ru: "Имя выходного .zip файла", keywords: &["zip", "dest", "cil"] },
         ],
     },
     CmdSpec {
         name: "Expand-Archive",
         aliases: &[],
-        usage: "Expand-Archive -Path <archiv.zip> -DestinationPath <slozka>",
-        desc: "Rozbali ZIP archiv do zvolene slozky",
-        keywords: &["zip", "rozbalit", "archiv", "extrahovat", "unzip"],
+        usage_en: "Expand-Archive -Path <archive.zip> -DestinationPath <folder>",
+        usage_cz: "Expand-Archive -Path <archiv.zip> -DestinationPath <slozka>",
+        desc_en: "Extract a ZIP archive into a folder",
+        desc_cz: "Rozbali ZIP archiv do zvolene slozky",
+        desc_ru: "Распаковывает ZIP-архив в указанную папку",
+        keywords: &["zip", "unzip", "extract", "archive", "rozbalit", "archiv", "extrahovat"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Path", desc: "Cesta k .zip archivu", keywords: &["zdroj", "zip"] },
-            ArgSpec { value: "-DestinationPath", desc: "Cilova slozka pro rozbaleni", keywords: &["cil", "slozka"] },
+            ArgSpec { value: "-Path", desc_en: "Path to the .zip archive", desc_cz: "Cesta k .zip archivu", desc_ru: "Путь к .zip архиву", keywords: &["source", "zip", "zdroj"] },
+            ArgSpec { value: "-DestinationPath", desc_en: "Target folder for extraction", desc_cz: "Cilova slozka pro rozbaleni", desc_ru: "Целевая папка для распаковки", keywords: &["dest", "folder", "cil", "slozka"] },
         ],
     },
     CmdSpec {
         name: "Get-WinEvent",
         aliases: &[],
-        usage: "Get-WinEvent -LogName System -MaxEvents 20",
-        desc: "Cte systemove protokoly udalosti Windows (chyby, varovani)",
-        keywords: &["log", "logy", "chyby", "udalosti", "diagnostika", "windows"],
+        usage_en: "Get-WinEvent -LogName System -MaxEvents 20",
+        usage_cz: "Get-WinEvent -LogName System -MaxEvents 20",
+        desc_en: "Read Windows Event Logs (errors, warnings)",
+        desc_cz: "Cte systemove protokoly udalosti Windows (chyby, varovani)",
+        desc_ru: "Читает журналы событий Windows (ошибки, предупреждения)",
+        keywords: &["log", "logs", "events", "errors", "windows", "logy", "chyby", "udalosti", "diagnostika"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-LogName System -MaxEvents 20", desc: "Poslednich 20 udalosti ze systemoveho logu", keywords: &["system", "posledni"] },
-            ArgSpec { value: "-LogName Application -MaxEvents 20", desc: "Poslednich 20 udalosti z aplikacniho logu", keywords: &["aplikace"] },
+            ArgSpec { value: "-LogName System -MaxEvents 20", desc_en: "Last 20 events from the System log", desc_cz: "Poslednich 20 udalosti ze systemoveho logu", desc_ru: "Последние 20 событий системного журнала", keywords: &["system", "posledni"] },
+            ArgSpec { value: "-LogName Application -MaxEvents 20", desc_en: "Last 20 events from the Application log", desc_cz: "Poslednich 20 udalosti z aplikacniho logu", desc_ru: "Последние 20 событий журнала приложений", keywords: &["app", "aplikace"] },
         ],
     },
     CmdSpec {
         name: "Get-HotFix",
         aliases: &[],
-        usage: "Get-HotFix",
-        desc: "Vypise nainstalovane aktualizace Windows (KB)",
-        keywords: &["aktualizace", "update", "windows", "kb", "zaplaty"],
+        usage_en: "Get-HotFix",
+        usage_cz: "Get-HotFix",
+        desc_en: "List installed Windows updates (KB)",
+        desc_cz: "Vypise nainstalovane aktualizace Windows (KB)",
+        desc_ru: "Показывает установленные обновления Windows (KB)",
+        keywords: &["update", "updates", "windows", "kb", "patch", "aktualizace", "zaplaty"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -654,234 +869,285 @@ const CATALOG: &[CmdSpec] = &[
     CmdSpec {
         name: "Restart-Computer",
         aliases: &[],
-        usage: "Restart-Computer [-Force]",
-        desc: "Restartuje pocitac",
-        keywords: &["restart", "restartovat", "pocitac", "znovu"],
+        usage_en: "Restart-Computer [-Force]",
+        usage_cz: "Restart-Computer [-Force]",
+        desc_en: "Restart this computer",
+        desc_cz: "Restartuje pocitac",
+        desc_ru: "Перезагружает компьютер",
+        keywords: &["restart", "reboot", "computer", "restartovat", "pocitac", "znovu", "перезагрузка"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Force", desc: "Okamzity vynuceny restart", keywords: &["hned", "vynutit"] },
+            ArgSpec { value: "-Force", desc_en: "Force immediate restart", desc_cz: "Okamzity vynuceny restart", desc_ru: "Принудительная перезагрузка", keywords: &["force", "now", "hned", "vynutit"] },
         ],
     },
     CmdSpec {
         name: "Stop-Computer",
         aliases: &[],
-        usage: "Stop-Computer [-Force]",
-        desc: "Vypne pocitac",
-        keywords: &["vypnout", "pocitac", "shutdown"],
+        usage_en: "Stop-Computer [-Force]",
+        usage_cz: "Stop-Computer [-Force]",
+        desc_en: "Shut down this computer",
+        desc_cz: "Vypne pocitac",
+        desc_ru: "Выключает компьютер",
+        keywords: &["shutdown", "poweroff", "computer", "vypnout", "pocitac", "выключить"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "-Force", desc: "Okamzite vynucene vypnuti", keywords: &["hned", "vynutit"] },
+            ArgSpec { value: "-Force", desc_en: "Force immediate shutdown", desc_cz: "Okamzite vynucene vypnuti", desc_ru: "Принудительное выключение", keywords: &["force", "now", "hned", "vynutit"] },
         ],
     },
     // --- Classic Admin & Dev Tools ---
     CmdSpec {
         name: "sfc",
         aliases: &[],
-        usage: "sfc /scannow",
-        desc: "Kontrola a oprava poskozenych systemovych souboru Windows",
-        keywords: &["opravit", "oprava", "kontrola", "windows", "poskozene", "system", "sken"],
+        usage_en: "sfc /scannow",
+        usage_cz: "sfc /scannow",
+        desc_en: "Scan and repair corrupted Windows system files",
+        desc_cz: "Kontrola a oprava poskozenych systemovych souboru Windows",
+        desc_ru: "Проверка и восстановление системных файлов Windows",
+        keywords: &["repair", "fix", "scan", "windows", "system", "opravit", "oprava", "kontrola", "poskozene", "sken", "починить"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "/scannow", desc: "Okamzite zkontroluje a opravi systemove soubory", keywords: &["opravit", "sken"] },
-            ArgSpec { value: "/verifyonly", desc: "Pouze zkontroluje bez uprav", keywords: &["overit"] },
+            ArgSpec { value: "/scannow", desc_en: "Immediately scan and repair system files", desc_cz: "Okamzite zkontroluje a opravi systemove soubory", desc_ru: "Немедленно проверить и исправить файлы", keywords: &["repair", "scan", "opravit", "sken"] },
+            ArgSpec { value: "/verifyonly", desc_en: "Verify only without making repairs", desc_cz: "Pouze zkontroluje bez uprav", desc_ru: "Только проверить без изменений", keywords: &["verify", "overit"] },
         ],
     },
     CmdSpec {
         name: "dism",
         aliases: &[],
-        usage: "dism /Online /Cleanup-Image /RestoreHealth",
-        desc: "Oprava obrazu systemu Windows (Component Store)",
-        keywords: &["opravit", "oprava", "windows", "obraz", "system", "zdravi"],
+        usage_en: "dism /Online /Cleanup-Image /RestoreHealth",
+        usage_cz: "dism /Online /Cleanup-Image /RestoreHealth",
+        desc_en: "Repair the Windows system image (Component Store)",
+        desc_cz: "Oprava obrazu systemu Windows (Component Store)",
+        desc_ru: "Восстановление образа системы Windows (Component Store)",
+        keywords: &["repair", "fix", "image", "windows", "health", "opravit", "oprava", "obraz", "system", "zdravi", "починить"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "/Online /Cleanup-Image /RestoreHealth", desc: "Opravi obraz Windows pres Windows Update", keywords: &["opravit", "obnovit"] },
-            ArgSpec { value: "/Online /Cleanup-Image /CheckHealth", desc: "Rychla kontrola zdravi systemu", keywords: &["kontrola"] },
+            ArgSpec { value: "/Online /Cleanup-Image /RestoreHealth", desc_en: "Repair Windows image via Windows Update", desc_cz: "Opravi obraz Windows pres Windows Update", desc_ru: "Исправить образ через Центр обновления", keywords: &["repair", "restore", "opravit", "obnovit"] },
+            ArgSpec { value: "/Online /Cleanup-Image /CheckHealth", desc_en: "Quick check of Windows image health", desc_cz: "Rychla kontrola zdravi systemu", desc_ru: "Быстрая проверка состояния образа", keywords: &["check", "kontrola"] },
         ],
     },
     CmdSpec {
         name: "chkdsk",
         aliases: &[],
-        usage: "chkdsk C: [/f] [/r]",
-        desc: "Kontrola a oprava chyb na disku",
-        keywords: &["disk", "kontrola", "opravit", "chyby", "sektory"],
+        usage_en: "chkdsk C: [/f] [/r]",
+        usage_cz: "chkdsk C: [/f] [/r]",
+        desc_en: "Check and repair disk filesystem errors",
+        desc_cz: "Kontrola a oprava chyb na disku",
+        desc_ru: "Проверка и исправление ошибок на диске",
+        keywords: &["disk", "check", "repair", "errors", "sectors", "kontrola", "opravit", "chyby", "sektory", "диск"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "C: /scan", desc: "Online kontrola disku C: bez restartu", keywords: &["online", "rychla"] },
-            ArgSpec { value: "C: /f /r", desc: "Opravi chyby a vadne sektory (vyzaduje restart)", keywords: &["opravit", "restart"] },
+            ArgSpec { value: "C: /scan", desc_en: "Online scan of drive C: without reboot", desc_cz: "Online kontrola disku C: bez restartu", desc_ru: "Онлайн-проверка диска C: без перезагрузки", keywords: &["online", "scan", "rychla"] },
+            ArgSpec { value: "C: /f /r", desc_en: "Fix errors and bad sectors (requires reboot)", desc_cz: "Opravi chyby a vadne sektory (vyzaduje restart)", desc_ru: "Исправить ошибки и сектора (нужна перезагрузка)", keywords: &["fix", "repair", "restart", "opravit"] },
         ],
     },
     CmdSpec {
         name: "netsh",
         aliases: &[],
-        usage: "netsh <oblast> <prikaz>  (napr. netsh wlan show profiles)",
-        desc: "Konfigurace site, Wi-Fi a Windows Firewallu",
-        keywords: &["sit", "wifi", "internet", "reset", "firewall"],
+        usage_en: "netsh <context> <command>  (e.g. netsh wlan show profiles)",
+        usage_cz: "netsh <oblast> <prikaz>  (napr. netsh wlan show profiles)",
+        desc_en: "Configure network, Wi-Fi, and Windows Firewall",
+        desc_cz: "Konfigurace site, Wi-Fi a Windows Firewallu",
+        desc_ru: "Настройка сети, Wi-Fi и брандмауэра Windows",
+        keywords: &["network", "wifi", "internet", "reset", "firewall", "sit", "сеть"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "wlan show profiles", desc: "Zobrazi ulozene Wi-Fi site", keywords: &["wifi"] },
-            ArgSpec { value: "winsock reset", desc: "Resetuje sitovy katalog Winsock", keywords: &["reset", "opravit"] },
-            ArgSpec { value: "int ip reset", desc: "Resetuje TCP/IP zasobnik", keywords: &["reset", "ip"] },
+            ArgSpec { value: "wlan show profiles", desc_en: "List saved Wi-Fi networks", desc_cz: "Zobrazi ulozene Wi-Fi site", desc_ru: "Показать сохранённые сети Wi-Fi", keywords: &["wifi"] },
+            ArgSpec { value: "winsock reset", desc_en: "Reset the Winsock network catalog", desc_cz: "Resetuje sitovy katalog Winsock", desc_ru: "Сбросить сетевой каталог Winsock", keywords: &["reset", "fix", "opravit"] },
+            ArgSpec { value: "int ip reset", desc_en: "Reset the TCP/IP stack", desc_cz: "Resetuje TCP/IP zasobnik", desc_ru: "Сбросить стек TCP/IP", keywords: &["reset", "ip"] },
         ],
     },
     CmdSpec {
         name: "powercfg",
         aliases: &[],
-        usage: "powercfg </batteryreport|/energy|/list>",
-        desc: "Nastaveni napajeni a diagnostika baterie",
-        keywords: &["baterie", "napajeni", "energie", "spotreba"],
+        usage_en: "powercfg </batteryreport|/energy|/list>",
+        usage_cz: "powercfg </batteryreport|/energy|/list>",
+        desc_en: "Power settings and battery diagnostics",
+        desc_cz: "Nastaveni napajeni a diagnostika baterie",
+        desc_ru: "Настройки питания и диагностика батареи",
+        keywords: &["battery", "power", "energy", "baterie", "napajeni", "energie", "spotreba", "батарея"],
         admin_only: true,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "/batteryreport", desc: "Vygeneruje HTML report stavu baterie", keywords: &["baterie"] },
-            ArgSpec { value: "/list", desc: "Vypise schemata napajeni", keywords: &["seznam"] },
+            ArgSpec { value: "/batteryreport", desc_en: "Generate HTML battery health report", desc_cz: "Vygeneruje HTML report stavu baterie", desc_ru: "Создать HTML-отчёт о состоянии батареи", keywords: &["battery", "baterie"] },
+            ArgSpec { value: "/list", desc_en: "List power schemes", desc_cz: "Vypise schemata napajeni", desc_ru: "Показать схемы питания", keywords: &["list", "seznam"] },
         ],
     },
     CmdSpec {
         name: "winget",
         aliases: &[],
-        usage: "winget <search|install|upgrade|list|uninstall> [nazev]",
-        desc: "Spravce balicku Windows - instalace a aktualizace programu",
-        keywords: &["instalovat", "aktualizovat", "update", "program", "aplikace", "stahnout"],
+        usage_en: "winget <search|install|upgrade|list|uninstall> [name]",
+        usage_cz: "winget <search|install|upgrade|list|uninstall> [nazev]",
+        desc_en: "Windows package manager - install and update apps",
+        desc_cz: "Spravce balicku Windows - instalace a aktualizace programu",
+        desc_ru: "Менеджер пакетов Windows — установка и обновление программ",
+        keywords: &["install", "update", "upgrade", "app", "download", "instalovat", "aktualizovat", "program", "aplikace", "stahnout", "установить"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "upgrade --all", desc: "Aktualizuje vsechny nainstalovane programy", keywords: &["aktualizovat", "vse"] },
-            ArgSpec { value: "search", desc: "Vyhleda program k instalaci", keywords: &["hledat"] },
-            ArgSpec { value: "install", desc: "Nainstaluje program", keywords: &["instalovat"] },
-            ArgSpec { value: "list", desc: "Vypise nainstalovane aplikace", keywords: &["seznam"] },
-            ArgSpec { value: "uninstall", desc: "Odinstaluje aplikaci", keywords: &["odinstalovat", "smazat"] },
+            ArgSpec { value: "upgrade --all", desc_en: "Update all installed programs", desc_cz: "Aktualizuje vsechny nainstalovane programy", desc_ru: "Обновить все установленные программы", keywords: &["update", "all", "aktualizovat", "vse"] },
+            ArgSpec { value: "search", desc_en: "Search for a program to install", desc_cz: "Vyhleda program k instalaci", desc_ru: "Найти программу для установки", keywords: &["search", "hledat"] },
+            ArgSpec { value: "install", desc_en: "Install a program", desc_cz: "Nainstaluje program", desc_ru: "Установить программу", keywords: &["install", "instalovat"] },
+            ArgSpec { value: "list", desc_en: "List installed applications", desc_cz: "Vypise nainstalovane aplikace", desc_ru: "Показать установленные приложения", keywords: &["list", "seznam"] },
+            ArgSpec { value: "uninstall", desc_en: "Uninstall an application", desc_cz: "Odinstaluje aplikaci", desc_ru: "Удалить приложение", keywords: &["uninstall", "odinstalovat", "smazat"] },
         ],
     },
     CmdSpec {
         name: "ipconfig",
         aliases: &[],
-        usage: "ipconfig [/all|/flushdns|/renew]",
-        desc: "Rychly vypis IP adres nebo vycisteni DNS cache",
-        keywords: &["ip", "sit", "internet", "dns", "wifi", "mac"],
+        usage_en: "ipconfig [/all|/flushdns|/renew]",
+        usage_cz: "ipconfig [/all|/flushdns|/renew]",
+        desc_en: "Show IP addresses or flush the DNS cache",
+        desc_cz: "Rychly vypis IP adres nebo vycisteni DNS cache",
+        desc_ru: "Показывает IP-адреса или очищает кэш DNS",
+        keywords: &["ip", "network", "internet", "dns", "wifi", "mac", "sit", "сеть"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "/all", desc: "Detailni informace o sitovych adapterech", keywords: &["vse", "detail"] },
-            ArgSpec { value: "/flushdns", desc: "Vymaze DNS cache", keywords: &["dns", "vycistit"] },
+            ArgSpec { value: "/all", desc_en: "Detailed network adapter info", desc_cz: "Detailni informace o sitovych adapterech", desc_ru: "Подробные сведения о сетевых адаптерах", keywords: &["all", "detail", "vse"] },
+            ArgSpec { value: "/flushdns", desc_en: "Clear the DNS cache", desc_cz: "Vymaze DNS cache", desc_ru: "Очистить кэш DNS", keywords: &["dns", "flush", "vycistit"] },
         ],
     },
     CmdSpec {
         name: "ping",
         aliases: &[],
-        usage: "ping [-t] <adresa_nebo_ip>",
-        desc: "Overi dostupnost serveru a zmeri odezvu (ms)",
-        keywords: &["sit", "internet", "odezva", "latence", "test"],
+        usage_en: "ping [-t] <host_or_ip>",
+        usage_cz: "ping [-t] <adresa_nebo_ip>",
+        desc_en: "Test host reachability and measure latency (ms)",
+        desc_cz: "Overi dostupnost serveru a zmeri odezvu (ms)",
+        desc_ru: "Проверяет доступность узла и задержку (мс)",
+        keywords: &["network", "internet", "latency", "test", "sit", "odezva", "latence", "сеть"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "8.8.8.8", desc: "Test pripojeni k Google DNS", keywords: &["google", "test"] },
-            ArgSpec { value: "1.1.1.1", desc: "Test pripojeni ke Cloudflare DNS", keywords: &["cloudflare"] },
-            ArgSpec { value: "-t", desc: "Prubezny ping az do Ctrl+C", keywords: &["prubezny"] },
+            ArgSpec { value: "8.8.8.8", desc_en: "Test connectivity to Google DNS", desc_cz: "Test pripojeni k Google DNS", desc_ru: "Тест соединения с Google DNS", keywords: &["google", "test"] },
+            ArgSpec { value: "1.1.1.1", desc_en: "Test connectivity to Cloudflare DNS", desc_cz: "Test pripojeni ke Cloudflare DNS", desc_ru: "Тест соединения с Cloudflare DNS", keywords: &["cloudflare"] },
+            ArgSpec { value: "-t", desc_en: "Ping continuously until Ctrl+C", desc_cz: "Prubezny ping az do Ctrl+C", desc_ru: "Непрерывный пинг до Ctrl+C", keywords: &["continuous", "prubezny"] },
         ],
     },
     CmdSpec {
         name: "git",
         aliases: &[],
-        usage: "git <prikaz> [argumenty]",
-        desc: "Sprava verzi kodu (status, commit, push, pull...)",
-        keywords: &["repozitar", "kod", "verze", "commit", "push", "pull", "github"],
+        usage_en: "git <command> [args]",
+        usage_cz: "git <prikaz> [argumenty]",
+        desc_en: "Version control (status, commit, push, pull...)",
+        desc_cz: "Sprava verzi kodu (status, commit, push, pull...)",
+        desc_ru: "Система контроля версий (status, commit, push, pull...)",
+        keywords: &["repo", "code", "version", "commit", "push", "pull", "github", "repozitar", "kod", "verze"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "status", desc: "Zobrazi upravene a nesledovane soubory", keywords: &["stav", "zmeny"] },
-            ArgSpec { value: "add .", desc: "Prida vsechny zmeny ke commitu", keywords: &["pridat", "vse"] },
-            ArgSpec { value: "commit -m \"\"", desc: "Ulozi zmeny s popiskem commitu", keywords: &["ulozit", "zprava"] },
-            ArgSpec { value: "push", desc: "Nahraje commity na server", keywords: &["nahrat", "odeslat"] },
-            ArgSpec { value: "pull", desc: "Stahne nejnovejsi zmeny ze serveru", keywords: &["stahnout"] },
-            ArgSpec { value: "log --oneline -n 10", desc: "Poslednich 10 commitu", keywords: &["historie", "log"] },
-            ArgSpec { value: "diff", desc: "Ukaze konkretni zmeny v kodu", keywords: &["rozdil"] },
-            ArgSpec { value: "branch", desc: "Vypise nebo vytvori vetve", keywords: &["vetev"] },
-            ArgSpec { value: "checkout", desc: "Prepne vetev", keywords: &["prepnout"] },
-            ArgSpec { value: "clone", desc: "Naklonuje repozitar z URL", keywords: &["stahnout"] },
+            ArgSpec { value: "status", desc_en: "Show modified and untracked files", desc_cz: "Zobrazi upravene a nesledovane soubory", desc_ru: "Показать изменённые и новые файлы", keywords: &["status", "stav", "zmeny"] },
+            ArgSpec { value: "add .", desc_en: "Stage all changes for commit", desc_cz: "Prida vsechny zmeny ke commitu", desc_ru: "Добавить все изменения в индекс", keywords: &["add", "pridat", "vse"] },
+            ArgSpec { value: "commit -m \"\"", desc_en: "Commit staged changes with a message", desc_cz: "Ulozi zmeny s popiskem commitu", desc_ru: "Сохранить изменения с сообщением", keywords: &["save", "ulozit", "zprava"] },
+            ArgSpec { value: "push", desc_en: "Upload commits to the remote server", desc_cz: "Nahraje commity na server", desc_ru: "Отправить коммиты на сервер", keywords: &["upload", "nahrat", "odeslat"] },
+            ArgSpec { value: "pull", desc_en: "Fetch latest changes from server", desc_cz: "Stahne nejnovejsi zmeny ze serveru", desc_ru: "Скачать последние изменения", keywords: &["download", "stahnout"] },
+            ArgSpec { value: "log --oneline -n 10", desc_en: "Last 10 commits", desc_cz: "Poslednich 10 commitu", desc_ru: "Последние 10 коммитов", keywords: &["history", "log", "historie"] },
+            ArgSpec { value: "diff", desc_en: "Show line-by-line code changes", desc_cz: "Ukaze konkretni zmeny v kodu", desc_ru: "Показать различия в коде", keywords: &["diff", "rozdil"] },
+            ArgSpec { value: "branch", desc_en: "List or create branches", desc_cz: "Vypise nebo vytvori vetve", desc_ru: "Показать или создать ветки", keywords: &["branch", "vetev"] },
+            ArgSpec { value: "checkout", desc_en: "Switch branch", desc_cz: "Prepne vetev", desc_ru: "Переключить ветку", keywords: &["switch", "prepnout"] },
+            ArgSpec { value: "clone", desc_en: "Clone a repository from URL", desc_cz: "Naklonuje repozitar z URL", desc_ru: "Клонировать репозиторий по URL", keywords: &["download", "stahnout"] },
         ],
     },
     CmdSpec {
         name: "cargo",
         aliases: &[],
-        usage: "cargo <run|build|test|check> [argumenty]",
-        desc: "Spravce a prekladac projektu v jazyce Rust",
-        keywords: &["rust", "prelozit", "kompilace", "build", "spustit", "test"],
+        usage_en: "cargo <run|build|test|check> [args]",
+        usage_cz: "cargo <run|build|test|check> [argumenty]",
+        desc_en: "Rust package manager and build tool",
+        desc_cz: "Spravce a prekladac projektu v jazyce Rust",
+        desc_ru: "Менеджер пакетов и сборщик проектов Rust",
+        keywords: &["rust", "compile", "build", "run", "test", "prelozit", "kompilace", "spustit"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "run", desc: "Prelozi a spusti Rust projekt", keywords: &["spustit"] },
-            ArgSpec { value: "build --release", desc: "Optimalizovany release build", keywords: &["prelozit", "release"] },
-            ArgSpec { value: "test", desc: "Spusti vsechny unit testy", keywords: &["testy"] },
-            ArgSpec { value: "check", desc: "Rychla kontrola bez generovani .exe", keywords: &["kontrola"] },
-            ArgSpec { value: "clippy", desc: "Linter a navrhy na zlepseni kodu", keywords: &["linter"] },
-            ArgSpec { value: "fmt", desc: "Zformatuje zdrojovy kod", keywords: &["format"] },
-            ArgSpec { value: "install --path .", desc: "Nainstaluje binarku do .cargo\\bin", keywords: &["instalovat"] },
+            ArgSpec { value: "run", desc_en: "Build and run Rust project", desc_cz: "Prelozi a spusti Rust projekt", desc_ru: "Собрать и запустить проект", keywords: &["run", "spustit"] },
+            ArgSpec { value: "build --release", desc_en: "Optimized release build", desc_cz: "Optimalizovany release build", desc_ru: "Оптимизированная release-сборка", keywords: &["release", "prelozit"] },
+            ArgSpec { value: "test", desc_en: "Run all unit tests", desc_cz: "Spusti vsechny unit testy", desc_ru: "Запустить все unit-тесты", keywords: &["test", "testy"] },
+            ArgSpec { value: "check", desc_en: "Fast check without generating .exe", desc_cz: "Rychla kontrola bez generovani .exe", desc_ru: "Быстрая проверка без сборки .exe", keywords: &["check", "kontrola"] },
+            ArgSpec { value: "clippy", desc_en: "Linter and improvement suggestions", desc_cz: "Linter a navrhy na zlepseni kodu", desc_ru: "Линтер с подсказками", keywords: &["lint", "linter"] },
+            ArgSpec { value: "fmt", desc_en: "Format source code", desc_cz: "Zformatuje zdrojovy kod", desc_ru: "Отформатировать код", keywords: &["format"] },
+            ArgSpec { value: "install --path .", desc_en: "Install binary into .cargo\\bin", desc_cz: "Nainstaluje binarku do .cargo\\bin", desc_ru: "Установить бинарник в .cargo\\bin", keywords: &["install", "instalovat"] },
         ],
     },
     CmdSpec {
         name: "python",
         aliases: &["py"],
-        usage: "python [skript.py | -m modul]",
-        desc: "Spusti Python skript nebo konzoli",
-        keywords: &["skript", "py", "program", "kod"],
+        usage_en: "python [script.py | -m module]",
+        usage_cz: "python [skript.py | -m modul]",
+        desc_en: "Run a Python script or console",
+        desc_cz: "Spusti Python skript nebo konzoli",
+        desc_ru: "Запускает скрипт Python или консоль",
+        keywords: &["script", "py", "code", "skript", "program", "kod"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "--version", desc: "Zobrazi verzi Pythonu", keywords: &["verze"] },
-            ArgSpec { value: "-m pip install", desc: "Nainstaluje Python balicek", keywords: &["pip", "instalovat"] },
-            ArgSpec { value: "-m venv .venv", desc: "Vytvori virtualni prostredi .venv", keywords: &["venv"] },
+            ArgSpec { value: "--version", desc_en: "Show Python version", desc_cz: "Zobrazi verzi Pythonu", desc_ru: "Показать версию Python", keywords: &["version", "verze"] },
+            ArgSpec { value: "-m pip install", desc_en: "Install a Python package", desc_cz: "Nainstaluje Python balicek", desc_ru: "Установить пакет Python", keywords: &["pip", "install", "instalovat"] },
+            ArgSpec { value: "-m venv .venv", desc_en: "Create virtual environment .venv", desc_cz: "Vytvori virtualni prostredi .venv", desc_ru: "Создать виртуальное окружение .venv", keywords: &["venv"] },
         ],
     },
     CmdSpec {
         name: "npm",
         aliases: &[],
-        usage: "npm <install|run|test> [balicek]",
-        desc: "Spravce balicku pro Node.js / JavaScript",
-        keywords: &["node", "javascript", "balicky", "instalovat", "web"],
+        usage_en: "npm <install|run|test> [package]",
+        usage_cz: "npm <install|run|test> [balicek]",
+        desc_en: "Node.js / JavaScript package manager",
+        desc_cz: "Spravce balicku pro Node.js / JavaScript",
+        desc_ru: "Менеджер пакетов для Node.js / JavaScript",
+        keywords: &["node", "javascript", "packages", "install", "web", "balicky", "instalovat"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: "install", desc: "Nainstaluje zavislosti z package.json", keywords: &["instalovat"] },
-            ArgSpec { value: "run dev", desc: "Spusti vyvojovy server", keywords: &["server", "dev"] },
-            ArgSpec { value: "run build", desc: "Sestavi produkcni build", keywords: &["build"] },
+            ArgSpec { value: "install", desc_en: "Install dependencies from package.json", desc_cz: "Nainstaluje zavislosti z package.json", desc_ru: "Установить зависимости из package.json", keywords: &["install", "instalovat"] },
+            ArgSpec { value: "run dev", desc_en: "Start development server", desc_cz: "Spusti vyvojovy server", desc_ru: "Запустить сервер разработки", keywords: &["dev", "server"] },
+            ArgSpec { value: "run build", desc_en: "Build for production", desc_cz: "Sestavi produkcni build", desc_ru: "Собрать production-сборку", keywords: &["build"] },
         ],
     },
     CmdSpec {
         name: "code",
         aliases: &[],
-        usage: "code [soubor_nebo_slozka]",
-        desc: "Otevre soubor nebo aktualni slozku ve VS Code",
-        keywords: &["editor", "vscode", "otevrit", "upravit", "kod"],
+        usage_en: "code [file_or_folder]",
+        usage_cz: "code [soubor_nebo_slozka]",
+        desc_en: "Open a file or folder in VS Code",
+        desc_cz: "Otevre soubor nebo aktualni slozku ve VS Code",
+        desc_ru: "Открыть файл или папку в VS Code",
+        keywords: &["editor", "vscode", "open", "edit", "otevrit", "upravit", "kod"],
         admin_only: false,
         dirs_only: false,
         args: &[
-            ArgSpec { value: ".", desc: "Otevre aktualni slozku ve VS Code", keywords: &["aktualni", "slozka"] },
+            ArgSpec { value: ".", desc_en: "Open current folder in VS Code", desc_cz: "Otevre aktualni slozku ve VS Code", desc_ru: "Открыть текущую папку в VS Code", keywords: &["current", "folder", "aktualni", "slozka"] },
         ],
     },
     CmdSpec {
         name: "explorer",
         aliases: &[],
-        usage: "explorer [cesta]",
-        desc: "Otevre Pruzkumnik souboru Windows v dane slozce",
-        keywords: &["pruzkumnik", "okno", "otevrit", "slozka"],
+        usage_en: "explorer [path]",
+        usage_cz: "explorer [cesta]",
+        desc_en: "Open Windows File Explorer at the given path",
+        desc_cz: "Otevre Pruzkumnik souboru Windows v dane slozce",
+        desc_ru: "Открыть Проводник Windows в указанной папке",
+        keywords: &["explorer", "window", "open", "folder", "pruzkumnik", "okno", "otevrit", "slozka"],
         admin_only: false,
         dirs_only: true,
         args: &[
-            ArgSpec { value: ".", desc: "Otevre aktualni slozku v Pruzkumniku", keywords: &["aktualni", "tady"] },
+            ArgSpec { value: ".", desc_en: "Open current folder in Explorer", desc_cz: "Otevre aktualni slozku v Pruzkumniku", desc_ru: "Открыть текущую папку в Проводнике", keywords: &["current", "here", "aktualni", "tady"] },
         ],
     },
     CmdSpec {
         name: "rust-cmd",
         aliases: &[],
-        usage: "rust-cmd",
-        desc: "Spusti Rust CMD",
-        keywords: &["cmd", "prepnout", "shell"],
+        usage_en: "rust-cmd",
+        usage_cz: "rust-cmd",
+        desc_en: "Launch Rust CMD",
+        desc_cz: "Spusti Rust CMD",
+        desc_ru: "Запустить Rust CMD",
+        keywords: &["cmd", "switch", "shell", "prepnout"],
         admin_only: false,
         dirs_only: false,
         args: &[],
@@ -905,7 +1171,12 @@ pub fn fold_czech(s: &str) -> String {
             'ú' | 'Ú' | 'ů' | 'Ů' => 'u',
             'ý' | 'Ý' => 'y',
             'ž' | 'Ž' => 'z',
-            other => other.to_ascii_lowercase(),
+            other => {
+                for lc in other.to_lowercase() {
+                    out.push(lc);
+                }
+                continue;
+            }
         };
         out.push(mapped);
     }
@@ -926,6 +1197,14 @@ fn find_cmd_spec(name: &str) -> Option<&'static CmdSpec> {
     })
 }
 
+fn usage_prefix(lang: UiLang) -> &'static str {
+    match lang {
+        UiLang::En => "Usage:",
+        UiLang::Cz => "Pouziti:",
+        UiLang::Ru => "Использование:",
+    }
+}
+
 pub fn compute_suggestions(
     line: &str,
     cursor: usize,
@@ -933,6 +1212,7 @@ pub fn compute_suggestions(
     path_cache: &Arc<RwLock<HashSet<String>>>,
     is_admin: bool,
     force_empty_menu: bool,
+    lang: UiLang,
 ) -> SuggestionResult {
     let chars: Vec<char> = line.chars().collect();
     let cursor = cursor.min(chars.len());
@@ -949,7 +1229,7 @@ pub fn compute_suggestions(
         if !force_empty_menu {
             return SuggestionResult::default();
         }
-        return build_starter_suggestions(&seg_prefix, is_admin);
+        return build_starter_suggestions(&seg_prefix, is_admin, lang);
     }
 
     let (token_start_in_seg, current_token_raw, cmd_word, in_arg_pos) =
@@ -958,7 +1238,7 @@ pub fn compute_suggestions(
 
     // PowerShell variable completion even in command position (`$env:...`, `$PWD`, etc.)
     if current_token_raw.starts_with('$') {
-        return suggest_ps_vars(&prefix_before_token, current_token_raw);
+        return suggest_ps_vars(&prefix_before_token, current_token_raw, lang);
     }
 
     if !in_arg_pos && !current_token_raw.contains('\\') && !current_token_raw.contains('/') {
@@ -969,6 +1249,7 @@ pub fn compute_suggestions(
             history,
             path_cache,
             is_admin,
+            lang,
         );
     }
 
@@ -980,10 +1261,11 @@ pub fn compute_suggestions(
         history,
         path_cache,
         is_admin,
+        lang,
     )
 }
 
-fn suggest_ps_vars(prefix_before_token: &str, raw_token: &str) -> SuggestionResult {
+fn suggest_ps_vars(prefix_before_token: &str, raw_token: &str, lang: UiLang) -> SuggestionResult {
     let lower = raw_token.to_ascii_lowercase();
     let mut items = Vec::new();
 
@@ -1005,20 +1287,29 @@ fn suggest_ps_vars(prefix_before_token: &str, raw_token: &str) -> SuggestionResu
             });
         }
         return SuggestionResult {
-            hint: Some("Promenna prostredi: cteni `$env:VAR` nebo zapis `$env:VAR = 'hodnota'`".to_string()),
+            hint: Some(match lang {
+                UiLang::En => "Environment variable: read `$env:VAR` or set `$env:VAR = 'value'`",
+                UiLang::Cz => "Promenna prostredi: cteni `$env:VAR` nebo zapis `$env:VAR = 'hodnota'`",
+                UiLang::Ru => "Переменная окружения: чтение `$env:VAR` или запись `$env:VAR = 'значение'`",
+            }.to_string()),
             items,
         };
     }
 
-    let builtins: &[(&str, &str)] = &[
-        ("$env:", "Pristup k promennym prostredi (napr. $env:PATH)"),
-        ("$PWD", "Cesta k aktualnimu pracovnimu adresari"),
-        ("$HOME", "Domovska slozka aktualniho uzivatele"),
-        ("$LASTEXITCODE", "Navratovy kod posledniho prikazu (0 = OK)"),
-        ("$?", "True pokud posledni prikaz uspel, jinak False"),
+    let builtins: &[(&str, &str, &str, &str)] = &[
+        ("$env:", "Access environment variables (e.g. $env:PATH)", "Pristup k promennym prostredi (napr. $env:PATH)", "Доступ к переменным окружения (напр. $env:PATH)"),
+        ("$PWD", "Current working directory path", "Cesta k aktualnimu pracovnimu adresari", "Путь к текущему рабочему каталогу"),
+        ("$HOME", "Current user's home folder", "Domovska slozka aktualniho uzivatele", "Домашняя папка текущего пользователя"),
+        ("$LASTEXITCODE", "Exit code of the last command (0 = OK)", "Navratovy kod posledniho prikazu (0 = OK)", "Код возврата последней команды (0 = OK)"),
+        ("$?", "True if the last command succeeded, else False", "True pokud posledni prikaz uspel, jinak False", "True если последняя команда успешна, иначе False"),
     ];
-    for (idx, &(name, desc)) in builtins.iter().enumerate() {
+    for (idx, &(name, desc_en, desc_cz, desc_ru)) in builtins.iter().enumerate() {
         if name.to_ascii_lowercase().starts_with(&lower) {
+            let desc = match lang {
+                UiLang::En => desc_en,
+                UiLang::Cz => desc_cz,
+                UiLang::Ru => desc_ru,
+            };
             items.push(SuggestionItem {
                 label: name.to_string(),
                 replace_prefix: format!("{}{}", prefix_before_token, name),
@@ -1031,7 +1322,11 @@ fn suggest_ps_vars(prefix_before_token: &str, raw_token: &str) -> SuggestionResu
     }
 
     SuggestionResult {
-        hint: Some("PowerShell promenne ($env:VAR, $PWD, $HOME, $LASTEXITCODE, $?)".to_string()),
+        hint: Some(match lang {
+            UiLang::En => "PowerShell variables ($env:VAR, $PWD, $HOME, $LASTEXITCODE, $?)",
+            UiLang::Cz => "PowerShell promenne ($env:VAR, $PWD, $HOME, $LASTEXITCODE, $?)",
+            UiLang::Ru => "Переменные PowerShell ($env:VAR, $PWD, $HOME, $LASTEXITCODE, $?)",
+        }.to_string()),
         items,
     }
 }
@@ -1095,7 +1390,7 @@ fn analyze_segment(seg: &str) -> (usize, &str, &str, bool) {
     }
 }
 
-fn build_starter_suggestions(seg_prefix: &str, is_admin: bool) -> SuggestionResult {
+fn build_starter_suggestions(seg_prefix: &str, is_admin: bool, lang: UiLang) -> SuggestionResult {
     let starter_names: &[&str] = if is_admin {
         &[
             "sfc",
@@ -1138,19 +1433,22 @@ fn build_starter_suggestions(seg_prefix: &str, is_admin: bool) -> SuggestionResu
             items.push(SuggestionItem {
                 label: spec.name.to_string(),
                 replace_prefix: format!("{}{}", seg_prefix, spec.name),
-                desc: spec.desc.to_string(),
-                usage: Some(spec.usage.to_string()),
+                desc: spec.desc(lang).to_string(),
+                usage: Some(spec.usage(lang).to_string()),
                 kind,
                 score: 100 - idx as i32,
             });
         }
     }
 
-    let hint = if is_admin {
-        Some("Admin rezim: vyber prikaz nebo napis ceske slovo (opravit, sluzby, disk, proces)".to_string())
-    } else {
-        Some("Vyber prikaz nebo napis ceske slovo (najit, smazat, proces, sit, disk, barva)".to_string())
-    };
+    let hint = Some(match (is_admin, lang) {
+        (true, UiLang::En) => "Admin mode: pick a command or type a keyword (repair, service, disk, process)",
+        (false, UiLang::En) => "Pick a command or type a keyword (find, delete, process, network, disk, theme)",
+        (true, UiLang::Cz) => "Admin rezim: vyber prikaz nebo napis ceske slovo (opravit, sluzby, disk, proces)",
+        (false, UiLang::Cz) => "Vyber prikaz nebo napis ceske slovo (najit, smazat, proces, sit, disk, barva)",
+        (true, UiLang::Ru) => "Режим Admin: выберите команду или слово (починить, службы, диск, процесс)",
+        (false, UiLang::Ru) => "Выберите команду или слово (найти, удалить, процесс, сеть, диск, тема)",
+    }.to_string());
 
     SuggestionResult { hint, items }
 }
@@ -1168,6 +1466,7 @@ fn suggest_commands(
     history: &[String],
     path_cache: &Arc<RwLock<HashSet<String>>>,
     is_admin: bool,
+    lang: UiLang,
 ) -> SuggestionResult {
     let query = raw_token.trim_start_matches('"').trim_start_matches('\'');
     let lower_q = query.to_ascii_lowercase();
@@ -1176,6 +1475,12 @@ fn suggest_commands(
 
     let mut items: Vec<SuggestionItem> = Vec::new();
     let mut seen_labels: HashSet<String> = HashSet::new();
+
+    let hist_desc = match lang {
+        UiLang::En => "From command history",
+        UiLang::Cz => "Z historie prikazu",
+        UiLang::Ru => "Из истории команд",
+    };
 
     // 1) History matches (max 2)
     let mut hist_added = 0usize;
@@ -1188,7 +1493,7 @@ fn suggest_commands(
                 items.push(SuggestionItem {
                     label: entry.clone(),
                     replace_prefix: entry.clone(),
-                    desc: "Z historie prikazu".to_string(),
+                    desc: hist_desc.to_string(),
                     usage: None,
                     kind: ItemKind::History,
                     score: 1000 - hist_added as i32,
@@ -1201,7 +1506,7 @@ fn suggest_commands(
         }
     }
 
-    // 2) Catalog matches (exact prefix on name/alias, substring, or Czech keyword/description)
+    // 2) Catalog matches (exact prefix on name/alias, substring, or multilingual keyword/description)
     let mut any_keyword_only = false;
     for spec in CATALOG {
         let name_low = spec.name.to_ascii_lowercase();
@@ -1221,7 +1526,7 @@ fn suggest_commands(
             score = Some(830 - (alias.len() as i32).min(40));
         } else if lower_q.len() >= 2 && name_low.contains(&lower_q) {
             score = Some(620);
-        } else if folded_q.len() >= 2 {
+        } else if folded_q.chars().count() >= 2 {
             let kw_prefix = spec
                 .keywords
                 .iter()
@@ -1233,7 +1538,9 @@ fn suggest_commands(
                     .any(|kw| fold_czech(kw).contains(&folded_q));
             let desc_contains = !kw_prefix
                 && !kw_contains
-                && fold_czech(spec.desc).contains(&folded_q);
+                && (fold_czech(spec.desc_en).contains(&folded_q)
+                    || fold_czech(spec.desc_cz).contains(&folded_q)
+                    || fold_czech(spec.desc_ru).contains(&folded_q));
 
             if kw_prefix {
                 score = Some(700);
@@ -1266,8 +1573,8 @@ fn suggest_commands(
                 items.push(SuggestionItem {
                     label: matched_label.clone(),
                     replace_prefix: format!("{}{}", prefix_before_token, matched_label),
-                    desc: spec.desc.to_string(),
-                    usage: Some(spec.usage.to_string()),
+                    desc: spec.desc(lang).to_string(),
+                    usage: Some(spec.usage(lang).to_string()),
                     kind,
                     score: s,
                 });
@@ -1277,6 +1584,11 @@ fn suggest_commands(
 
     // 3) PATH executables prefix match
     if lower_q.len() >= 2 {
+        let path_desc = match lang {
+            UiLang::En => "Program in PATH",
+            UiLang::Cz => "Program v PATH",
+            UiLang::Ru => "Программа в PATH",
+        };
         if let Ok(cache) = path_cache.read() {
             let mut path_hits: Vec<String> = cache
                 .iter()
@@ -1289,7 +1601,7 @@ fn suggest_commands(
                     items.push(SuggestionItem {
                         label: cmd.clone(),
                         replace_prefix: format!("{}{}", prefix_before_token, cmd),
-                        desc: "Program v PATH".to_string(),
+                        desc: path_desc.to_string(),
                         usage: None,
                         kind: ItemKind::External,
                         score: 420 - (cmd.len() as i32).min(40),
@@ -1304,17 +1616,31 @@ fn suggest_commands(
 
     let hint = if let Some(first) = items.first() {
         if let Some(ref usage) = first.usage {
-            Some(format!("Pouziti: {}  -  {}", usage, first.desc))
+            Some(format!("{} {}  -  {}", usage_prefix(lang), usage, first.desc))
         } else if any_keyword_only {
-            Some(format!("Navrhy pro \"{}\" (vyber sipkami a stiskni Tab):", query))
+            Some(match lang {
+                UiLang::En => format!("Suggestions for \"{}\" (use arrows and press Tab):", query),
+                UiLang::Cz => format!("Navrhy pro \"{}\" (vyber sipkami a stiskni Tab):", query),
+                UiLang::Ru => format!("Подсказки для \"{}\" (выберите стрелками и нажмите Tab):", query),
+            })
         } else {
             None
         }
-    } else if query.len() >= 2 {
-        Some(format!(
-            "Neznamy prikaz \"{}\" - zkus 'help' nebo ceske slovo (sit, proces, disk, sluzby)",
-            query
-        ))
+    } else if query.chars().count() >= 2 {
+        Some(match lang {
+            UiLang::En => format!(
+                "Unknown command \"{}\" - try 'help' or a keyword (network, process, disk, service)",
+                query
+            ),
+            UiLang::Cz => format!(
+                "Neznamy prikaz \"{}\" - zkus 'help' nebo ceske slovo (sit, proces, disk, sluzby)",
+                query
+            ),
+            UiLang::Ru => format!(
+                "Неизвестная команда \"{}\" - попробуй 'help' или слово (сеть, процесс, диск, службы)",
+                query
+            ),
+        })
     } else {
         None
     };
@@ -1330,6 +1656,7 @@ fn suggest_arguments(
     history: &[String],
     path_cache: &Arc<RwLock<HashSet<String>>>,
     is_admin: bool,
+    lang: UiLang,
 ) -> SuggestionResult {
     let spec = find_cmd_spec(cmd_word);
     let trimmed_tok = raw_token.trim_start_matches('"').trim_start_matches('\'');
@@ -1339,6 +1666,12 @@ fn suggest_arguments(
 
     let mut items: Vec<SuggestionItem> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
+
+    let hist_desc = match lang {
+        UiLang::En => "From command history",
+        UiLang::Cz => "Z historie prikazu",
+        UiLang::Ru => "Из истории команд",
+    };
 
     // 1) History matches for the full line (max 2)
     let mut hist_added = 0usize;
@@ -1351,7 +1684,7 @@ fn suggest_arguments(
                 items.push(SuggestionItem {
                     label: rest.to_string(),
                     replace_prefix: entry.clone(),
-                    desc: "Z historie prikazu".to_string(),
+                    desc: hist_desc.to_string(),
                     usage: None,
                     kind: ItemKind::History,
                     score: 1000 - hist_added as i32,
@@ -1371,14 +1704,16 @@ fn suggest_arguments(
             let matches_arg = lower_tok.is_empty()
                 || val_low.starts_with(&lower_tok)
                 || (lower_tok.len() >= 2 && val_low.contains(&lower_tok))
-                || (folded_tok.len() >= 2
+                || (folded_tok.chars().count() >= 2
                     && (arg.keywords.iter().any(|k| fold_czech(k).contains(&folded_tok))
-                        || fold_czech(arg.desc).contains(&folded_tok)));
+                        || fold_czech(arg.desc_en).contains(&folded_tok)
+                        || fold_czech(arg.desc_cz).contains(&folded_tok)
+                        || fold_czech(arg.desc_ru).contains(&folded_tok)));
             if matches_arg && seen.insert(val_low) {
                 items.push(SuggestionItem {
                     label: arg.value.to_string(),
                     replace_prefix: format!("{}{}", prefix_before_token, arg.value),
-                    desc: arg.desc.to_string(),
+                    desc: arg.desc(lang).to_string(),
                     usage: None,
                     kind: ItemKind::Arg,
                     score: 880 - idx as i32,
@@ -1400,6 +1735,7 @@ fn suggest_arguments(
             &[],
             path_cache,
             is_admin || boost_admin,
+            lang,
         );
         for mut it in sub.items {
             if seen.insert(it.label.to_ascii_lowercase()) {
@@ -1413,6 +1749,7 @@ fn suggest_arguments(
     let skip_fs = matches!(
         cmd_word.to_ascii_lowercase().as_str(),
         "theme"
+            | "lang"
             | "ping"
             | "ipconfig"
             | "sfc"
@@ -1446,6 +1783,12 @@ fn suggest_arguments(
         };
         let lower_file = file_prefix.to_ascii_lowercase();
 
+        let dir_desc = match lang {
+            UiLang::En => "Folder",
+            UiLang::Cz => "Slozka",
+            UiLang::Ru => "Папка",
+        };
+
         if let Ok(entries) = fs::read_dir(search_dir) {
             let mut fs_dirs: Vec<(String, String)> = Vec::new();
             let mut fs_files: Vec<(String, String, u64)> = Vec::new();
@@ -1475,7 +1818,7 @@ fn suggest_arguments(
                     items.push(SuggestionItem {
                         label: full,
                         replace_prefix: format!("{}{}", prefix_before_token, formatted),
-                        desc: "Slozka".to_string(),
+                        desc: dir_desc.to_string(),
                         usage: None,
                         kind: ItemKind::Dir,
                         score: 720,
@@ -1485,10 +1828,15 @@ fn suggest_arguments(
             for (_, full, size) in fs_files.into_iter().take(6) {
                 let formatted = quote_if_spaces(&full);
                 if seen.insert(full.to_ascii_lowercase()) {
+                    let file_desc = match lang {
+                        UiLang::En => format!("File ({})", format_size(size)),
+                        UiLang::Cz => format!("Soubor ({})", format_size(size)),
+                        UiLang::Ru => format!("Файл ({})", format_size(size)),
+                    };
                     items.push(SuggestionItem {
                         label: full,
                         replace_prefix: format!("{}{}", prefix_before_token, formatted),
-                        desc: format!("Soubor ({})", format_size(size)),
+                        desc: file_desc,
                         usage: None,
                         kind: ItemKind::File,
                         score: 680,
@@ -1503,11 +1851,21 @@ fn suggest_arguments(
 
     let hint = if let Some(cmd_spec) = spec {
         let admin_note = if cmd_spec.admin_only && !is_admin {
-            "  [vyzaduje Admin - zkus: admin ...]"
+            match lang {
+                UiLang::En => "  [requires Admin - try: admin ...]",
+                UiLang::Cz => "  [vyzaduje Admin - zkus: admin ...]",
+                UiLang::Ru => "  [нужен Admin - попробуй: admin ...]",
+            }
         } else {
             ""
         };
-        Some(format!("Pouziti: {}  -  {}{}", cmd_spec.usage, cmd_spec.desc, admin_note))
+        Some(format!(
+            "{} {}  -  {}{}",
+            usage_prefix(lang),
+            cmd_spec.usage(lang),
+            cmd_spec.desc(lang),
+            admin_note
+        ))
     } else {
         None
     };
@@ -1542,28 +1900,44 @@ mod tests {
     #[test]
     fn test_czech_keyword_suggests_ps_cmdlets() {
         let cache = Arc::new(RwLock::new(HashSet::new()));
-        let res = compute_suggestions("proces", 6, &[], &cache, false, false);
+        let res = compute_suggestions("proces", 6, &[], &cache, false, false, UiLang::Cz);
         assert!(res.items.iter().any(|i| i.label == "Get-Process"));
+    }
+
+    #[test]
+    fn test_english_keyword_search_and_hint() {
+        let cache = Arc::new(RwLock::new(HashSet::new()));
+        let res = compute_suggestions("process", 7, &[], &cache, false, false, UiLang::En);
+        assert!(res.items.iter().any(|i| i.label == "Get-Process"));
+        assert!(res.hint.as_deref().unwrap_or("").starts_with("Usage:"));
+    }
+
+    #[test]
+    fn test_russian_keyword_search_and_hint() {
+        let cache = Arc::new(RwLock::new(HashSet::new()));
+        let res = compute_suggestions("службы", 6, &[], &cache, true, false, UiLang::Ru);
+        assert!(res.items.iter().any(|i| i.label == "Get-Service" || i.label == "Restart-Service"));
+        assert!(res.hint.as_deref().unwrap_or("").starts_with("Использование:"));
     }
 
     #[test]
     fn test_ps_var_suggestions() {
         let cache = Arc::new(RwLock::new(HashSet::new()));
-        let res = compute_suggestions("$env:P", 6, &[], &cache, false, false);
+        let res = compute_suggestions("$env:P", 6, &[], &cache, false, false, UiLang::En);
         assert!(res.items.iter().any(|i| i.label.eq_ignore_ascii_case("$env:PATH")));
     }
 
     #[test]
     fn test_admin_boosts_ps_admin_cmdlets() {
         let cache = Arc::new(RwLock::new(HashSet::new()));
-        let res = compute_suggestions("sluzb", 5, &[], &cache, true, false);
+        let res = compute_suggestions("sluzb", 5, &[], &cache, true, false, UiLang::Cz);
         assert!(res.items.iter().any(|i| i.label == "Restart-Service" || i.label == "Get-Service"));
     }
 
     #[test]
     fn test_theme_includes_powershell() {
         let cache = Arc::new(RwLock::new(HashSet::new()));
-        let res = compute_suggestions("theme ", 6, &[], &cache, false, false);
+        let res = compute_suggestions("theme ", 6, &[], &cache, false, false, UiLang::En);
         assert!(res.items.iter().any(|i| i.label == "powershell"));
     }
 }

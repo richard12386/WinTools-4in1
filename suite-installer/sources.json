@@ -1,19 +1,19 @@
 {
   "mode": "hybrid",
   "suiteName": "WinTools 4-in-1 Suite",
-  "suiteVersion": "1.0.1",
+  "suiteVersion": "1.0.2",
   "publisher": "richard12386",
   "githubRepo": "richard12386/WinTools-4in1",
   "apps": {
     "rust-cmd": {
-      "version": "0.2.1",
+      "version": "0.2.2",
       "downloadUrl": "https://github.com/richard12386/WinTools-4in1/releases/latest/download/rust-cmd.exe",
-      "sha256": "b860c09d762cf98367adfc3587bac5200015ded391feafd6b2930c19901a1f83"
+      "sha256": "d464293e084e14aca99ebcd21e5947eefacbffe113b1cbadac58d036e4b61e76"
     },
     "rust-ps": {
-      "version": "0.1.1",
+      "version": "0.1.2",
       "downloadUrl": "https://github.com/richard12386/WinTools-4in1/releases/latest/download/rust-ps.exe",
-      "sha256": "23bf49be180027ba5f679b9edf7a388e388de16c9d087534e38eb80c9df4fe66"
+      "sha256": "5b2e10015b687231b4af26178abe17e8c7945a06683d1cbf8299a9496e1dad4f"
     }
   }
 }

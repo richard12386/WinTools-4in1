@@ -5,7 +5,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::builtins::BUILTIN_NAMES;
 use crate::suggest::{compute_suggestions, ItemKind, SuggestionItem, SuggestionResult};
-use crate::term::{self, bg, bold, fg, reset, Theme};
+use crate::term::{self, bg, bold, fg, reset, Theme, UiLang};
 
 const KEY_EVENT: u16 = 0x0001;
 
@@ -134,6 +134,7 @@ pub fn read_line(
     path_cache: &Arc<RwLock<HashSet<String>>>,
     theme: &Theme,
     is_admin: bool,
+    lang: UiLang,
 ) -> ReadResult {
     if !term::is_interactive() {
         print!("{}", prompt);
@@ -175,6 +176,7 @@ pub fn read_line(
         is_admin,
         menu_dismissed,
         force_empty_menu,
+        lang,
     );
 
     prev_cursor_row = render_frame(
@@ -190,6 +192,7 @@ pub fn read_line(
         menu_dismissed,
         force_empty_menu,
         prev_cursor_row,
+        lang,
     );
 
     loop {
@@ -256,28 +259,30 @@ pub fn read_line(
                     force_empty_menu = false;
                     selected = None;
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     continue;
                 }
                 0x4C => {
@@ -296,28 +301,30 @@ pub fn read_line(
                         selected = None;
                     }
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     continue;
                 }
                 _ => {}
@@ -331,19 +338,20 @@ pub fn read_line(
                 selected = None;
                 current_sugg = SuggestionResult::default();
                 prev_cursor_row = render_frame(
-                    prompt,
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    theme,
-                    is_admin,
-                    &current_sugg,
-                    selected,
-                    menu_dismissed,
-                    force_empty_menu,
-                    prev_cursor_row,
-                );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
             }
             VK_RETURN => {
                 // If user actively picked an item from the menu with arrows, insert it safely first.
@@ -355,28 +363,30 @@ pub fn read_line(
                             selected = None;
                             force_empty_menu = false;
                             current_sugg = compute_current_sugg(
-                                &buf,
-                                cursor,
-                                history,
-                                path_cache,
-                                is_admin,
-                                menu_dismissed,
-                                force_empty_menu,
-                            );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                             prev_cursor_row = render_frame(
-                                prompt,
-                                &buf,
-                                cursor,
-                                history,
-                                path_cache,
-                                theme,
-                                is_admin,
-                                &current_sugg,
-                                selected,
-                                menu_dismissed,
-                                force_empty_menu,
-                                prev_cursor_row,
-                            );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                             continue;
                         }
                     }
@@ -407,28 +417,30 @@ pub fn read_line(
                     force_empty_menu = false;
                     selected = None;
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                 }
             }
             VK_DELETE => {
@@ -439,28 +451,30 @@ pub fn read_line(
                     force_empty_menu = false;
                     selected = None;
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                 }
             }
             VK_LEFT => {
@@ -468,28 +482,30 @@ pub fn read_line(
                     cursor -= 1;
                     selected = None;
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                 }
             }
             VK_RIGHT => {
@@ -497,28 +513,30 @@ pub fn read_line(
                     cursor += 1;
                     selected = None;
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                 } else if !menu_dismissed {
                     if let Some(idx) = selected {
                         if let Some(item) = current_sugg.items.get(idx).cloned() {
@@ -526,28 +544,30 @@ pub fn read_line(
                             selected = None;
                             force_empty_menu = false;
                             current_sugg = compute_current_sugg(
-                                &buf,
-                                cursor,
-                                history,
-                                path_cache,
-                                is_admin,
-                                menu_dismissed,
-                                force_empty_menu,
-                            );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                             prev_cursor_row = render_frame(
-                                prompt,
-                                &buf,
-                                cursor,
-                                history,
-                                path_cache,
-                                theme,
-                                is_admin,
-                                &current_sugg,
-                                selected,
-                                menu_dismissed,
-                                force_empty_menu,
-                                prev_cursor_row,
-                            );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                             continue;
                         }
                     }
@@ -558,28 +578,30 @@ pub fn read_line(
                         cursor = buf.len();
                         selected = None;
                         current_sugg = compute_current_sugg(
-                            &buf,
-                            cursor,
-                            history,
-                            path_cache,
-                            is_admin,
-                            menu_dismissed,
-                            force_empty_menu,
-                        );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                         prev_cursor_row = render_frame(
-                            prompt,
-                            &buf,
-                            cursor,
-                            history,
-                            path_cache,
-                            theme,
-                            is_admin,
-                            &current_sugg,
-                            selected,
-                            menu_dismissed,
-                            force_empty_menu,
-                            prev_cursor_row,
-                        );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     }
                 }
             }
@@ -587,28 +609,30 @@ pub fn read_line(
                 cursor = 0;
                 selected = None;
                 current_sugg = compute_current_sugg(
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    is_admin,
-                    menu_dismissed,
-                    force_empty_menu,
-                );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                 prev_cursor_row = render_frame(
-                    prompt,
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    theme,
-                    is_admin,
-                    &current_sugg,
-                    selected,
-                    menu_dismissed,
-                    force_empty_menu,
-                    prev_cursor_row,
-                );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
             }
             VK_END => {
                 if cursor < buf.len() {
@@ -624,28 +648,30 @@ pub fn read_line(
                     }
                 }
                 current_sugg = compute_current_sugg(
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    is_admin,
-                    menu_dismissed,
-                    force_empty_menu,
-                );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                 prev_cursor_row = render_frame(
-                    prompt,
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    theme,
-                    is_admin,
-                    &current_sugg,
-                    selected,
-                    menu_dismissed,
-                    force_empty_menu,
-                    prev_cursor_row,
-                );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
             }
             VK_UP => {
                 // If navigating inside the live suggestion dropdown, move selection up
@@ -656,19 +682,20 @@ pub fn read_line(
                         None => None,
                     };
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     continue;
                 }
 
@@ -697,19 +724,20 @@ pub fn read_line(
                 selected = None;
                 current_sugg = SuggestionResult::default();
                 prev_cursor_row = render_frame(
-                    prompt,
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    theme,
-                    is_admin,
-                    &current_sugg,
-                    selected,
-                    menu_dismissed,
-                    force_empty_menu,
-                    prev_cursor_row,
-                );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
             }
             VK_DOWN => {
                 // If browsing history, step forward in history
@@ -728,19 +756,20 @@ pub fn read_line(
                     selected = None;
                     current_sugg = SuggestionResult::default();
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     continue;
                 }
 
@@ -752,19 +781,20 @@ pub fn read_line(
                         Some(i) => Some((i + 1) % count),
                     };
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                 }
             }
             VK_TAB => {
@@ -773,28 +803,30 @@ pub fn read_line(
                     force_empty_menu = true;
                     selected = Some(0);
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     continue;
                 }
 
@@ -802,28 +834,30 @@ pub fn read_line(
                     menu_dismissed = false;
                     selected = None;
                     current_sugg = compute_current_sugg(
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        is_admin,
-                        menu_dismissed,
-                        force_empty_menu,
-                    );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                     prev_cursor_row = render_frame(
-                        prompt,
-                        &buf,
-                        cursor,
-                        history,
-                        path_cache,
-                        theme,
-                        is_admin,
-                        &current_sugg,
-                        selected,
-                        menu_dismissed,
-                        force_empty_menu,
-                        prev_cursor_row,
-                    );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     continue;
                 }
 
@@ -835,19 +869,20 @@ pub fn read_line(
                             Some(i) => Some(i - 1),
                         };
                         prev_cursor_row = render_frame(
-                            prompt,
-                            &buf,
-                            cursor,
-                            history,
-                            path_cache,
-                            theme,
-                            is_admin,
-                            &current_sugg,
-                            selected,
-                            menu_dismissed,
-                            force_empty_menu,
-                            prev_cursor_row,
-                        );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     } else {
                         let idx = selected.unwrap_or(0).min(current_sugg.items.len() - 1);
                         let item = current_sugg.items[idx].clone();
@@ -856,28 +891,30 @@ pub fn read_line(
                         selected = None;
                         force_empty_menu = false;
                         current_sugg = compute_current_sugg(
-                            &buf,
-                            cursor,
-                            history,
-                            path_cache,
-                            is_admin,
-                            menu_dismissed,
-                            force_empty_menu,
-                        );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                         prev_cursor_row = render_frame(
-                            prompt,
-                            &buf,
-                            cursor,
-                            history,
-                            path_cache,
-                            theme,
-                            is_admin,
-                            &current_sugg,
-                            selected,
-                            menu_dismissed,
-                            force_empty_menu,
-                            prev_cursor_row,
-                        );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
                     }
                 }
             }
@@ -922,28 +959,30 @@ pub fn read_line(
                 force_empty_menu = false;
                 selected = None;
                 current_sugg = compute_current_sugg(
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    is_admin,
-                    menu_dismissed,
-                    force_empty_menu,
-                );
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        is_admin,
+        menu_dismissed,
+        force_empty_menu,
+        lang,
+    );
                 prev_cursor_row = render_frame(
-                    prompt,
-                    &buf,
-                    cursor,
-                    history,
-                    path_cache,
-                    theme,
-                    is_admin,
-                    &current_sugg,
-                    selected,
-                    menu_dismissed,
-                    force_empty_menu,
-                    prev_cursor_row,
-                );
+        prompt,
+        &buf,
+        cursor,
+        history,
+        path_cache,
+        theme,
+        is_admin,
+        &current_sugg,
+        selected,
+        menu_dismissed,
+        force_empty_menu,
+        prev_cursor_row,
+        lang,
+    );
             }
         }
     }
@@ -1065,12 +1104,13 @@ fn compute_current_sugg(
     is_admin: bool,
     menu_dismissed: bool,
     force_empty_menu: bool,
+    lang: UiLang,
 ) -> SuggestionResult {
     if menu_dismissed {
         return SuggestionResult::default();
     }
     let line: String = buf.iter().collect();
-    compute_suggestions(&line, cursor, history, path_cache, is_admin, force_empty_menu)
+    compute_suggestions(&line, cursor, history, path_cache, is_admin, force_empty_menu, lang)
 }
 
 fn apply_item(buf: &mut Vec<char>, cursor: &mut usize, item: &SuggestionItem) {
@@ -1164,6 +1204,7 @@ fn render_frame(
     menu_dismissed: bool,
     force_empty_menu: bool,
     prev_cursor_row: usize,
+    lang: UiLang,
 ) -> usize {
     let (term_cols, _) = term::terminal_size();
     let (out, next_cursor_row) = build_frame(
@@ -1180,6 +1221,7 @@ fn render_frame(
         force_empty_menu,
         prev_cursor_row,
         term_cols,
+        lang,
     );
 
     let mut stdout = io::stdout().lock();
@@ -1203,6 +1245,7 @@ fn build_frame(
     force_empty_menu: bool,
     prev_cursor_row: usize,
     term_cols: usize,
+    lang: UiLang,
 ) -> (String, usize) {
     let cols = term_cols.max(1);
     let prompt_width = visual_width(prompt);
@@ -1218,11 +1261,14 @@ fn build_frame(
     };
 
     let empty_placeholder: Option<&str> = if buf.is_empty() && !force_empty_menu && !menu_dismissed {
-        if is_admin {
-            Some("[ADMIN] napis prikaz, ceske slovo (opravit, disk, sluzby) nebo Tab...")
-        } else {
-            Some("napis prikaz, ceske slovo (najit, smazat, sit, proces) nebo Tab...")
-        }
+        Some(match (is_admin, lang) {
+            (true, UiLang::En) => "[ADMIN] type a command, keyword (repair, disk, service) or Tab...",
+            (false, UiLang::En) => "type a command, keyword (find, delete, network, process) or Tab...",
+            (true, UiLang::Cz) => "[ADMIN] napis prikaz, ceske slovo (opravit, disk, sluzby) nebo Tab...",
+            (false, UiLang::Cz) => "napis prikaz, ceske slovo (najit, smazat, sit, proces) nebo Tab...",
+            (true, UiLang::Ru) => "[ADMIN] введите команду, слово (починить, диск, службы) или Tab...",
+            (false, UiLang::Ru) => "введите команду, слово (найти, удалить, сеть, процесс) или Tab...",
+        })
     } else {
         None
     };
@@ -1267,7 +1313,14 @@ fn build_frame(
             .and_then(|it| {
                 it.usage
                     .as_ref()
-                    .map(|u| format!("Pouziti: {}  -  {}", u, it.desc))
+                    .map(|u| {
+                        let p = match lang {
+                            UiLang::En => "Usage:",
+                            UiLang::Cz => "Pouziti:",
+                            UiLang::Ru => "Использование:",
+                        };
+                        format!("{} {}  -  {}", p, u, it.desc)
+                    })
             })
             .or_else(|| sugg.hint.clone());
 
@@ -1353,10 +1406,12 @@ fn build_frame(
                 drawn_rows += 1;
             }
 
-            let footer = truncate_chars(
-                "Sipky vybrat  |  Tab/Right doplnit  |  Enter vlozit/spustit  |  Esc skryt",
-                max_row_width.saturating_sub(2),
-            );
+            let footer_text = match lang {
+                UiLang::En => "Arrows select  |  Tab/Right complete  |  Enter insert/run  |  Esc hide",
+                UiLang::Cz => "Sipky vybrat  |  Tab/Right doplnit  |  Enter vlozit/spustit  |  Esc skryt",
+                UiLang::Ru => "Стрелки выбор  |  Tab/Right дополнить  |  Enter вставить/запустить  |  Esc скрыть",
+            };
+            let footer = truncate_chars(footer_text, max_row_width.saturating_sub(2));
             out.push_str("\r\n  ");
             out.push_str(&fg(theme.muted));
             out.push_str(&footer);
@@ -1646,7 +1701,7 @@ mod tests {
         // First paste: 170 chars on 80-col terminal -> total_width = 174 -> row 2, col 14
         let buf1: Vec<char> = "a".repeat(170).chars().collect();
         let (out1, row1) = build_frame(
-            prompt, &buf1, buf1.len(), &[], &cache, &theme, false, &sugg, None, false, false, 0, 80,
+            prompt, &buf1, buf1.len(), &[], &cache, &theme, false, &sugg, None, false, false, 0, 80, UiLang::En,
         );
         assert_eq!(row1, 2);
         assert!(out1.starts_with("\x1B[?25l\r\x1B[J"));
@@ -1655,7 +1710,7 @@ mod tests {
         // Second edit/paste: MUST start by moving up 2 rows (\x1B[2A) before \r\x1B[J!
         let buf2: Vec<char> = "a".repeat(171).chars().collect();
         let (out2, row2) = build_frame(
-            prompt, &buf2, buf2.len(), &[], &cache, &theme, false, &sugg, None, false, false, row1, 80,
+            prompt, &buf2, buf2.len(), &[], &cache, &theme, false, &sugg, None, false, false, row1, 80, UiLang::En,
         );
         assert_eq!(row2, 2);
         assert!(out2.starts_with("\x1B[?25l\x1B[2A\r\x1B[J"));
@@ -1671,7 +1726,7 @@ mod tests {
         // 76 chars + 4 prompt = 80 cols exact
         let buf: Vec<char> = "x".repeat(76).chars().collect();
         let (out, row) = build_frame(
-            prompt, &buf, buf.len(), &[], &cache, &theme, false, &sugg, None, false, false, 0, 80,
+            prompt, &buf, buf.len(), &[], &cache, &theme, false, &sugg, None, false, false, 0, 80, UiLang::En,
         );
         assert_eq!(row, 1);
         assert!(out.contains(" \r\x1B[K"));
@@ -1688,7 +1743,7 @@ mod tests {
         // 200 chars -> total 204 (printed_end_row = 2); cursor at 80 -> pos 84 -> target_row = 1, col = 4
         let buf: Vec<char> = "z".repeat(200).chars().collect();
         let (out, row) = build_frame(
-            prompt, &buf, 80, &[], &cache, &theme, false, &sugg, None, false, false, 2, 80,
+            prompt, &buf, 80, &[], &cache, &theme, false, &sugg, None, false, false, 2, 80, UiLang::En,
         );
         assert_eq!(row, 1);
         assert!(out.starts_with("\x1B[?25l\x1B[2A\r\x1B[J"));

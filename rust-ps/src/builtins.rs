@@ -12,7 +12,8 @@ use std::time::{Duration, Instant};
 use crate::parser::ParsedCommand;
 use crate::term::{
     bold, fg, format_duration, format_duration_colored, format_filetime_local, format_size,
-    launch_elevated, local_system_time, paint, paint_bold, reset, Theme, ThemeName,
+    launch_elevated, local_system_time, paint, paint_bold, reset, save_lang_pref, Theme,
+    ThemeName, UiLang,
 };
 
 pub const BUILTIN_NAMES: &[&str] = &[
@@ -48,7 +49,7 @@ pub const BUILTIN_NAMES: &[&str] = &[
     "whoami", "hostname", "ver",
     "sys", "sysinfo", "get-systeminfo",
     // Rust-PS extras & admin
-    "bench", "theme",
+    "bench", "theme", "lang",
     "admin", "elevate", "sudo",
     "ps-exec", "pwsh-raw",
     "help", "get-help",
@@ -76,7 +77,7 @@ pub const BUILTIN_COMPLETIONS: &[&str] = &[
     "Measure-Command",
     "Get-SystemInfo", "sys",
     "whoami", "hostname", "ver",
-    "bench", "theme",
+    "bench", "theme", "lang",
     "admin", "elevate", "sudo",
     "ps-exec", "Get-Help", "help", "exit", "quit",
 ];
@@ -88,6 +89,8 @@ pub fn is_builtin(name: &str) -> bool {
 
 pub struct ShellState {
     pub theme: Theme,
+    pub lang: UiLang,
+    pub lang_auto: bool,
     pub history: Vec<String>,
     pub path_cache: Arc<RwLock<HashSet<String>>>,
     pub start_time: Instant,
@@ -300,8 +303,13 @@ pub fn run_builtin(
         "ver" => (
             0,
             format!(
-                "{} [verze 0.1.0 | {} | {} | pure Rust]\n",
+                "{} [{} 0.1.2 | {} | {} | pure Rust]\n",
                 paint_bold("Rust PowerShell", state.theme.accent, color),
+                match state.lang {
+                    UiLang::En => "version",
+                    UiLang::Cz => "verze",
+                    UiLang::Ru => "версия",
+                },
                 env::consts::ARCH,
                 if state.is_admin { "ADMIN" } else { "Standard" }
             ),
@@ -309,9 +317,10 @@ pub fn run_builtin(
         "sys" | "sysinfo" | "get-systeminfo" => cmd_sys(state, color),
         "bench" => cmd_bench(&cmd.args, &state.theme, color),
         "theme" => cmd_theme(&cmd.args, state, color),
+        "lang" => cmd_lang(&cmd.args, state, color),
         "admin" | "elevate" | "sudo" => cmd_admin(&cmd.args, state, color),
         "ps-exec" | "pwsh-raw" => cmd_ps_exec(&cmd.args),
-        "help" | "get-help" => (0, render_help(&state.theme, color)),
+        "help" | "get-help" => (0, render_help(&state.theme, state.lang, color)),
         _ => (1, String::new()),
     };
     BuiltinResult::Output { code, stdout }
@@ -1962,7 +1971,15 @@ fn cmd_sys(state: &ShellState, color: bool) -> (i32, String) {
     out.push_str(&format!(
         "\n  {} {}\n",
         paint_bold("RUST POWERSHELL", theme.accent, color),
-        paint("v0.1.0 | Systemovy prehled", theme.muted, color)
+        paint(
+            match state.lang {
+                UiLang::En => "v0.1.2 | System overview",
+                UiLang::Cz => "v0.1.2 | Systemovy prehled",
+                UiLang::Ru => "v0.1.2 | Сводка системы",
+            },
+            theme.muted,
+            color
+        )
     ));
     out.push_str(&format!("  {}\n", border));
     out.push_str(&row("Uzivatel:", &format!("{}@{}", user, host)));
@@ -2029,60 +2046,227 @@ fn cmd_theme(args: &[String], state: &mut ShellState, color: bool) -> (i32, Stri
     }
 }
 
-fn render_help(theme: &Theme, color: bool) -> String {
+fn cmd_lang(args: &[String], state: &mut ShellState, color: bool) -> (i32, String) {
+    if args.is_empty() {
+        let mode_str = if state.lang_auto { " (auto)" } else { "" };
+        let sys_lang = UiLang::detect_system();
+        let (lbl_active, lbl_sys, lbl_usage) = match state.lang {
+            UiLang::En => ("Active language:", "System language:", "Usage: lang <auto|en|cz|ru>"),
+            UiLang::Cz => ("Aktivni jazyk:", "Jazyk systemu:", "Pouziti: lang <auto|en|cz|ru>"),
+            UiLang::Ru => ("Активный язык:", "Язык системы:", "Использование: lang <auto|en|cz|ru>"),
+        };
+        let out = format!(
+            "\n  {} {}{}\n  {} {}\n  {}\n\n",
+            paint_bold(lbl_active, state.theme.accent, color),
+            paint_bold(state.lang.display_name(), state.theme.ok, color),
+            mode_str,
+            paint(lbl_sys, state.theme.muted, color),
+            sys_lang.display_name(),
+            lbl_usage
+        );
+        return (0, out);
+    }
+
+    let raw = args[0].trim();
+    if raw.eq_ignore_ascii_case("auto") {
+        let sys_lang = UiLang::detect_system();
+        state.lang = sys_lang;
+        state.lang_auto = true;
+        save_lang_pref(None);
+        let msg = match sys_lang {
+            UiLang::En => format!("Language set to auto ({}).", sys_lang.display_name()),
+            UiLang::Cz => format!("Jazyk nastaven na auto ({}).", sys_lang.display_name()),
+            UiLang::Ru => format!("Язык установлен на auto ({}).", sys_lang.display_name()),
+        };
+        return (0, format!("{} {}\n", paint("[OK]", state.theme.ok, color), msg));
+    }
+
+    match UiLang::parse(raw) {
+        Some(l) => {
+            state.lang = l;
+            state.lang_auto = false;
+            save_lang_pref(Some(l));
+            let msg = match l {
+                UiLang::En => format!("Language switched to {}.", l.display_name()),
+                UiLang::Cz => format!("Jazyk prepnut na {}.", l.display_name()),
+                UiLang::Ru => format!("Язык переключён на {}.", l.display_name()),
+            };
+            (0, format!("{} {}\n", paint("[OK]", state.theme.ok, color), msg))
+        }
+        None => {
+            let err = match state.lang {
+                UiLang::En => format!("Unknown language '{}'. Use: auto, en, cz, ru.", raw),
+                UiLang::Cz => format!("Neznamy jazyk '{}'. Pouzij: auto, en, cz, ru.", raw),
+                UiLang::Ru => format!("Неизвестный язык '{}'. Используйте: auto, en, cz, ru.", raw),
+            };
+            eprintln!("{}", err);
+            (1, String::new())
+        }
+    }
+}
+
+fn render_help(theme: &Theme, lang: UiLang, color: bool) -> String {
     let sec = |title: &str| paint_bold(title, theme.accent, color);
     let cmd = |name: &str| paint(&format!("  {:<26}", name), theme.ok, color);
 
-    format!(
-        "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}\n\n",
-        sec("> RYCHLOST & SYSTEM"),
-        cmd("bench [-Runs N]"),
-        "Head-to-head test rust-ps vs Windows powershell.exe",
-        cmd("Get-Process [-Top N] [-Mem]"),
-        "Nativni Win32 vypis procesu za ~1 ms (alias: gps, ps)",
-        cmd("Stop-Process -Id|-Name"),
-        "Ukonci proces podle PID nebo nazvu (alias: spps, kill)",
-        cmd("admin / sudo [prikaz]"),
-        "Otevre Administrator okno nebo spusti prikaz jako Admin",
-        cmd("Get-SystemInfo / sys"),
-        "Prehled systemu a stavu opravneni (Admin / Standard)",
-        cmd("theme [nazev]"),
-        "Zmeni tema (powershell, cyber, amber, matrix, nord)",
-        cmd("Measure-Command <prikaz>"),
-        "Zmeri dobu behu prikazu",
-        sec("> SOUBORY A HLEDANI"),
-        cmd("Get-ChildItem [-Recurse]"),
-        "Rychly vypis adresare (alias: gci, ls, dir; -Force, -Filter)",
-        cmd("Set-Location [cesta|-|~]"),
-        "Zmeni adresar (alias: sl, cd)",
-        cmd("Get-Content [-Head|-Tail]"),
-        "Vypise obsah souboru (alias: gc, cat, type; -n cisla radku)",
-        cmd("Select-String <text> [cesta]"),
-        "Paralelni hledani textu i z roury (alias: sls, grep)",
-        cmd("Find-File <vzor> [cesta]"),
-        "Paralelni hledani souboru (alias: find, fd)",
-        cmd("New-Item / Remove-Item"),
-        "Vytvori / smaze soubor nebo slozku (ni, ri, cp, mv, touch)",
-        cmd("Test-Path / Get-Item / tree"),
-        "Kontrola cesty, detail polozky a strom adresaru",
-        sec("> PROMENNE A OVLADANI"),
-        cmd("$env:VAR = 'hodnota'"),
-        "Nastaveni a cteni promennych ($env:VAR, $PWD, $HOME, $?)",
-        cmd("Get-Date / Get-Command"),
-        "Aktualni cas / vyhledani prikazu (alias: gcm, which)",
-        cmd("Get-History / Clear-Host"),
-        "Historie prikazu / vymazani obrazovky (Ctrl+L)",
-        cmd("ps-exec <prikaz>"),
-        "Vynuti spusteni v klasickem powershell.exe",
-        cmd("Tab / Sipky / Esc"),
-        "Zive naseptavani (i ceska slova), vyber sipkami, Ctrl+Space",
-        cmd("AltGr + |\\@#{}[]"),
-        "Plna podpora ceske klavesnice",
-        cmd("exit / quit"),
-        "Ukonci shell",
-        sec("> KOMPATIBILITA S POWERSHELL"),
-        "Nezname cmdlety (Verb-Noun), .ps1 skripty a { ... } bloky se automaticky spusti pres powershell.exe -NoProfile.",
-    )
+    match lang {
+        UiLang::En => format!(
+            "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}\n\n",
+            sec("> SPEED & SYSTEM"),
+            cmd("bench [-Runs N]"),
+            "Head-to-head test rust-ps vs Windows powershell.exe",
+            cmd("Get-Process [-Top N] [-Mem]"),
+            "Native Win32 process list in ~1 ms (alias: gps, ps)",
+            cmd("Stop-Process -Id|-Name"),
+            "Stop process by PID or name (alias: spps, kill)",
+            cmd("admin / sudo [command]"),
+            "Open Administrator window or run command elevated",
+            cmd("Get-SystemInfo / sys"),
+            "System overview and privilege mode (Admin / Standard)",
+            cmd("theme [name]"),
+            "Switch theme (powershell, cyber, amber, matrix, nord)",
+            cmd("lang [auto|en|cz|ru]"),
+            "Switch UI/suggestion language (auto = Windows language)",
+            cmd("Measure-Command <command>"),
+            "Measure command execution time",
+            sec("> FILES & SEARCH"),
+            cmd("Get-ChildItem [-Recurse]"),
+            "Fast directory listing (gci, ls, dir; -Force, -Filter)",
+            cmd("Set-Location [path|-|~]"),
+            "Change directory (alias: sl, cd)",
+            cmd("Get-Content [-Head|-Tail]"),
+            "Print file contents (gc, cat, type; -n line numbers)",
+            cmd("Select-String <text> [path]"),
+            "Parallel text search including pipes (alias: sls, grep)",
+            cmd("Find-File <pattern> [path]"),
+            "Parallel file search (alias: find, fd)",
+            cmd("New-Item / Remove-Item"),
+            "Create / remove file or folder (ni, ri, cp, mv, touch)",
+            cmd("Test-Path / Get-Item / tree"),
+            "Check path, item details, and directory tree",
+            sec("> VARIABLES & CONTROLS"),
+            cmd("$env:VAR = 'value'"),
+            "Set and read variables ($env:VAR, $PWD, $HOME, $?)",
+            cmd("Get-Date / Get-Command"),
+            "Current time / locate command (alias: gcm, which)",
+            cmd("Get-History / Clear-Host"),
+            "Command history / clear screen (Ctrl+L)",
+            cmd("ps-exec <command>"),
+            "Force execution in classic powershell.exe",
+            cmd("Tab / Arrows / Esc"),
+            "Live suggestions (EN/CZ/RU keywords), arrows, Ctrl+Space",
+            cmd("AltGr + |\\@#{}[]"),
+            "Full Czech keyboard support",
+            cmd("exit / quit"),
+            "Exit shell",
+            sec("> POWERSHELL COMPATIBILITY"),
+            "Unknown cmdlets (Verb-Noun), .ps1 scripts, and { ... } blocks run automatically via powershell.exe -NoProfile.",
+        ),
+        UiLang::Cz => format!(
+            "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}\n\n",
+            sec("> RYCHLOST & SYSTEM"),
+            cmd("bench [-Runs N]"),
+            "Head-to-head test rust-ps vs Windows powershell.exe",
+            cmd("Get-Process [-Top N] [-Mem]"),
+            "Nativni Win32 vypis procesu za ~1 ms (alias: gps, ps)",
+            cmd("Stop-Process -Id|-Name"),
+            "Ukonci proces podle PID nebo nazvu (alias: spps, kill)",
+            cmd("admin / sudo [prikaz]"),
+            "Otevre Administrator okno nebo spusti prikaz jako Admin",
+            cmd("Get-SystemInfo / sys"),
+            "Prehled systemu a stavu opravneni (Admin / Standard)",
+            cmd("theme [nazev]"),
+            "Zmeni tema (powershell, cyber, amber, matrix, nord)",
+            cmd("lang [auto|en|cz|ru]"),
+            "Zmeni jazyk rozhrani a napovedy (auto = jazyk Windows)",
+            cmd("Measure-Command <prikaz>"),
+            "Zmeri dobu behu prikazu",
+            sec("> SOUBORY A HLEDANI"),
+            cmd("Get-ChildItem [-Recurse]"),
+            "Rychly vypis adresare (alias: gci, ls, dir; -Force, -Filter)",
+            cmd("Set-Location [cesta|-|~]"),
+            "Zmeni adresar (alias: sl, cd)",
+            cmd("Get-Content [-Head|-Tail]"),
+            "Vypise obsah souboru (alias: gc, cat, type; -n cisla radku)",
+            cmd("Select-String <text> [cesta]"),
+            "Paralelni hledani textu i z roury (alias: sls, grep)",
+            cmd("Find-File <vzor> [cesta]"),
+            "Paralelni hledani souboru (alias: find, fd)",
+            cmd("New-Item / Remove-Item"),
+            "Vytvori / smaze soubor nebo slozku (ni, ri, cp, mv, touch)",
+            cmd("Test-Path / Get-Item / tree"),
+            "Kontrola cesty, detail polozky a strom adresaru",
+            sec("> PROMENNE A OVLADANI"),
+            cmd("$env:VAR = 'hodnota'"),
+            "Nastaveni a cteni promennych ($env:VAR, $PWD, $HOME, $?)",
+            cmd("Get-Date / Get-Command"),
+            "Aktualni cas / vyhledani prikazu (alias: gcm, which)",
+            cmd("Get-History / Clear-Host"),
+            "Historie prikazu / vymazani obrazovky (Ctrl+L)",
+            cmd("ps-exec <prikaz>"),
+            "Vynuti spusteni v klasickem powershell.exe",
+            cmd("Tab / Sipky / Esc"),
+            "Zive naseptavani (EN/CZ/RU slova), vyber sipkami, Ctrl+Space",
+            cmd("AltGr + |\\@#{}[]"),
+            "Plna podpora ceske klavesnice",
+            cmd("exit / quit"),
+            "Ukonci shell",
+            sec("> KOMPATIBILITA S POWERSHELL"),
+            "Nezname cmdlety (Verb-Noun), .ps1 skripty a { ... } bloky se automaticky spusti pres powershell.exe -NoProfile.",
+        ),
+        UiLang::Ru => format!(
+            "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}\n\n",
+            sec("> СКОРОСТЬ И СИСТЕМА"),
+            cmd("bench [-Runs N]"),
+            "Сравнение rust-ps vs Windows powershell.exe",
+            cmd("Get-Process [-Top N] [-Mem]"),
+            "Нативный список процессов Win32 за ~1 мс (gps, ps)",
+            cmd("Stop-Process -Id|-Name"),
+            "Завершить процесс по PID или имени (spps, kill)",
+            cmd("admin / sudo [команда]"),
+            "Открыть окно Admin или запустить команду от админа",
+            cmd("Get-SystemInfo / sys"),
+            "Сводка системы и прав (Admin / Standard)",
+            cmd("theme [имя]"),
+            "Смена темы (powershell, cyber, amber, matrix, nord)",
+            cmd("lang [auto|en|cz|ru]"),
+            "Смена языка интерфейса и подсказок (auto = язык Windows)",
+            cmd("Measure-Command <команда>"),
+            "Измерить время выполнения команды",
+            sec("> ФАЙЛЫ И ПОИСК"),
+            cmd("Get-ChildItem [-Recurse]"),
+            "Быстрый список каталога (gci, ls, dir; -Force, -Filter)",
+            cmd("Set-Location [путь|-|~]"),
+            "Сменить каталог (alias: sl, cd)",
+            cmd("Get-Content [-Head|-Tail]"),
+            "Показать файл (gc, cat, type; -n номера строк)",
+            cmd("Select-String <текст> [путь]"),
+            "Параллельный поиск текста и в потоке (sls, grep)",
+            cmd("Find-File <шаблон> [путь]"),
+            "Параллельный поиск файлов (find, fd)",
+            cmd("New-Item / Remove-Item"),
+            "Создать / удалить файл или папку (ni, ri, cp, mv, touch)",
+            cmd("Test-Path / Get-Item / tree"),
+            "Проверка пути, свойства и дерево каталогов",
+            sec("> ПЕРЕМЕННЫЕ И УПРАВЛЕНИЕ"),
+            cmd("$env:VAR = 'значение'"),
+            "Установка и чтение переменных ($env:VAR, $PWD, $HOME, $?)",
+            cmd("Get-Date / Get-Command"),
+            "Текущее время / поиск команды (gcm, which)",
+            cmd("Get-History / Clear-Host"),
+            "История команд / очистка экрана (Ctrl+L)",
+            cmd("ps-exec <команда>"),
+            "Выполнить в классическом powershell.exe",
+            cmd("Tab / Стрелки / Esc"),
+            "Живые подсказки (EN/CZ/RU), стрелки, Ctrl+Space",
+            cmd("AltGr + |\\@#{}[]"),
+            "Полная поддержка чешской раскладки",
+            cmd("exit / quit"),
+            "Выйти из оболочки",
+            sec("> СОВМЕСТИМОСТЬ С POWERSHELL"),
+            "Неизвестные командлеты (Verb-Noun), скрипты .ps1 и блоки { ... } автоматически запускаются через powershell.exe -NoProfile.",
+        ),
+    }
 }
 
 fn clean_win_path(p: &str) -> String {

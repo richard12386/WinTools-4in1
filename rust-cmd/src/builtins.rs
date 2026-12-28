@@ -12,14 +12,14 @@ use std::time::{Duration, Instant};
 use crate::parser::ParsedCommand;
 use crate::term::{
     bold, fg, format_duration, format_duration_colored, format_filetime_local, format_size,
-    launch_elevated, paint, paint_bold, reset, Theme, ThemeName,
+    launch_elevated, paint, paint_bold, reset, save_lang_pref, Theme, ThemeName, UiLang,
 };
 
 pub const BUILTIN_NAMES: &[&str] = &[
     "cd", "chdir", "pwd", "dir", "ls", "echo", "echo.", "cls", "clear", "type", "cat", "mkdir",
     "md", "rmdir", "rd", "del", "erase", "rm", "copy", "cp", "move", "mv", "ren", "set", "whoami",
     "ver", "history", "help", "exit", "quit", "find", "fd", "grep", "findstr", "tree", "bench",
-    "sys", "sysinfo", "theme", "admin", "elevate", "sudo",
+    "sys", "sysinfo", "theme", "lang", "admin", "elevate", "sudo",
 ];
 
 pub fn is_builtin(name: &str) -> bool {
@@ -29,6 +29,8 @@ pub fn is_builtin(name: &str) -> bool {
 
 pub struct ShellState {
     pub theme: Theme,
+    pub lang: UiLang,
+    pub lang_auto: bool,
     pub history: Vec<String>,
     pub path_cache: Arc<RwLock<HashSet<String>>>,
     pub start_time: Instant,
@@ -92,8 +94,13 @@ pub fn run_builtin(
         "ver" => (
             0,
             format!(
-                "{} [verze 0.2.0 • {} • {} • pure Rust]\n",
+                "{} [{} 0.2.2 • {} • {} • pure Rust]\n",
                 paint_bold("Rust CMD Shell", state.theme.accent, color),
+                match state.lang {
+                    UiLang::En => "version",
+                    UiLang::Cz => "verze",
+                    UiLang::Ru => "версия",
+                },
                 env::consts::ARCH,
                 if state.is_admin { "ADMIN" } else { "Standard" }
             ),
@@ -105,8 +112,9 @@ pub fn run_builtin(
         "bench" => cmd_bench(&cmd.args, &state.theme, color),
         "sys" | "sysinfo" => cmd_sys(state, color),
         "theme" => cmd_theme(&cmd.args, state, color),
+        "lang" => cmd_lang(&cmd.args, state, color),
         "admin" | "elevate" | "sudo" => cmd_admin(&cmd.args, state, color),
-        "help" => (0, render_help(&state.theme, color)),
+        "help" => (0, render_help(&state.theme, state.lang, color)),
         _ => (1, String::new()),
     };
     BuiltinResult::Output { code, stdout }
@@ -1284,65 +1292,242 @@ fn cmd_theme(args: &[String], state: &mut ShellState, color: bool) -> (i32, Stri
     }
 }
 
-fn render_help(theme: &Theme, color: bool) -> String {
+fn cmd_lang(args: &[String], state: &mut ShellState, color: bool) -> (i32, String) {
+    if args.is_empty() {
+        let mode_str = if state.lang_auto { " (auto)" } else { "" };
+        let sys_lang = UiLang::detect_system();
+        let (lbl_active, lbl_sys, lbl_usage) = match state.lang {
+            UiLang::En => ("Active language:", "System language:", "Usage: lang <auto|en|cz|ru>"),
+            UiLang::Cz => ("Aktivni jazyk:", "Jazyk systemu:", "Pouziti: lang <auto|en|cz|ru>"),
+            UiLang::Ru => ("Активный язык:", "Язык системы:", "Использование: lang <auto|en|cz|ru>"),
+        };
+        let out = format!(
+            "\n  {} {}{}\n  {} {}\n  {}\n\n",
+            paint_bold(lbl_active, state.theme.accent, color),
+            paint_bold(state.lang.display_name(), state.theme.ok, color),
+            mode_str,
+            paint(lbl_sys, state.theme.muted, color),
+            sys_lang.display_name(),
+            lbl_usage
+        );
+        return (0, out);
+    }
+
+    let raw = args[0].trim();
+    if raw.eq_ignore_ascii_case("auto") {
+        let sys_lang = UiLang::detect_system();
+        state.lang = sys_lang;
+        state.lang_auto = true;
+        save_lang_pref(None);
+        let msg = match sys_lang {
+            UiLang::En => format!("Language set to auto ({}).", sys_lang.display_name()),
+            UiLang::Cz => format!("Jazyk nastaven na auto ({}).", sys_lang.display_name()),
+            UiLang::Ru => format!("Язык установлен на auto ({}).", sys_lang.display_name()),
+        };
+        return (0, format!("{} {}\n", paint("✓", state.theme.ok, color), msg));
+    }
+
+    match UiLang::parse(raw) {
+        Some(l) => {
+            state.lang = l;
+            state.lang_auto = false;
+            save_lang_pref(Some(l));
+            let msg = match l {
+                UiLang::En => format!("Language switched to {}.", l.display_name()),
+                UiLang::Cz => format!("Jazyk prepnut na {}.", l.display_name()),
+                UiLang::Ru => format!("Язык переключён на {}.", l.display_name()),
+            };
+            (0, format!("{} {}\n", paint("✓", state.theme.ok, color), msg))
+        }
+        None => {
+            let err = match state.lang {
+                UiLang::En => format!("Unknown language '{}'. Use: auto, en, cz, ru.", raw),
+                UiLang::Cz => format!("Neznamy jazyk '{}'. Pouzij: auto, en, cz, ru.", raw),
+                UiLang::Ru => format!("Неизвестный язык '{}'. Используйте: auto, en, cz, ru.", raw),
+            };
+            eprintln!("{}", err);
+            (1, String::new())
+        }
+    }
+}
+
+fn render_help(theme: &Theme, lang: UiLang, color: bool) -> String {
     let sec = |title: &str| paint_bold(title, theme.accent, color);
     let cmd = |name: &str| paint(&format!("  {:<22}", name), theme.ok, color);
 
-    format!(
-        "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}  presmerovani stdout (prepis / pripojeni)\n  {}  vstup ze souboru\n  {}  roura (funguje i pro vestavene prikazy!)\n  {}  zretezeni prikazu (uspech / chyba / vzdy)\n\n",
-        sec("▸ RYCHLOST & VIZUAL"),
-        cmd("bench [--runs N]"),
-        "Head-to-head test rust-cmd vs cmd.exe",
-        cmd("find <vzor> [cesta]"),
-        "Paralelni vyhledavani souboru (alias: fd)",
-        cmd("grep <text> [cesta]"),
-        "Paralelni hledani textu i z roury (alias: findstr)",
-        cmd("tree [cesta] [hloubka]"),
-        "Barevny strom adresaru",
-        cmd("dir [-s] [cesta]"),
-        "Stylova tabulka souboru / rekurzivni souhrn (alias: ls)",
-        cmd("theme [nazev]"),
-        "Zmeni tema (cyber, amber, matrix, nord)",
-        cmd("sys"),
-        "Systemovy prehled (alias: sysinfo)",
-        sec("▸ SOUBORY A ADRESARE"),
-        cmd("cd [cesta]"),
-        "Zmeni nebo vypise adresar (podporuje /d)",
-        cmd("pwd"),
-        "Aktualni pracovni adresar",
-        cmd("type [-n] <soubor>"),
-        "Vypise soubor, volitelne s cisly radku (alias: cat)",
-        cmd("mkdir / rmdir [/s]"),
-        "Vytvori / smaze adresar (alias: md, rd)",
-        cmd("del / copy / move"),
-        "Smaze / zkopiruje / presune soubory",
-        cmd("echo <text>"),
-        "Vypise text (podporuje %PROMENNA% a %ERRORLEVEL%)",
-        sec("▸ SYSTEM A SESSION"),
-        cmd("set [KLIC=HODNOTA]"),
-        "Vypise, nastavi nebo smaze promennou",
-        cmd("whoami / ver"),
-        "Aktualni uzivatel / verze shellu",
-        cmd("history"),
-        "Historie prikazu (ulozena i mezi spustenimi)",
-        cmd("cls / clear"),
-        "Vycisti obrazovku (zkratka: Ctrl+L)",
-        cmd("exit [kod]"),
-        "Ukonci shell (alias: quit)",
-        cmd("Tab / Sipky / Esc"),
-        "Zive naseptavani (i ceska slova), vyber sipkami, Ctrl+Space",
-        cmd("Ctrl+C / Ctrl+D"),
-        "Preruseni radku / konec vstupu",
-        cmd("AltGr + |\\@#{}[]"),
-        "Plna podpora ceske klavesnice",
-        cmd("help"),
-        "Zobrazi tuto napovedu",
-        sec("▸ OPERATORI"),
-        paint(">  /  >>", theme.secondary, color),
-        paint("<", theme.secondary, color),
-        paint("p1 | p2", theme.secondary, color),
-        paint("&&  /  ||  /  ;", theme.secondary, color),
-    )
+    match lang {
+        UiLang::En => format!(
+            "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}  redirect stdout (overwrite / append)\n  {}  input from file\n  {}  pipe (works with built-ins too!)\n  {}  command chaining (on success / on error / always)\n\n",
+            sec("▸ SPEED & VISUALS"),
+            cmd("bench [--runs N]"),
+            "Head-to-head test rust-cmd vs cmd.exe",
+            cmd("find <pattern> [path]"),
+            "Parallel file search (alias: fd)",
+            cmd("grep <text> [path]"),
+            "Parallel text search including piped input (alias: findstr)",
+            cmd("tree [path] [depth]"),
+            "Colored directory tree",
+            cmd("dir [-s] [path]"),
+            "Styled file table / recursive summary (alias: ls)",
+            cmd("theme [name]"),
+            "Switch theme (cyber, amber, matrix, nord)",
+            cmd("lang [auto|en|cz|ru]"),
+            "Switch UI/suggestion language (auto = Windows language)",
+            cmd("sys"),
+            "System overview (alias: sysinfo)",
+            sec("▸ FILES & DIRECTORIES"),
+            cmd("cd [path]"),
+            "Change or print directory (supports /d)",
+            cmd("pwd"),
+            "Current working directory",
+            cmd("type [-n] <file>"),
+            "Print file contents, optionally numbered (alias: cat)",
+            cmd("mkdir / rmdir [/s]"),
+            "Create / remove directory (alias: md, rd)",
+            cmd("del / copy / move"),
+            "Delete / copy / move files",
+            cmd("echo <text>"),
+            "Print text (supports %VAR% and %ERRORLEVEL%)",
+            sec("▸ SYSTEM & SESSION"),
+            cmd("set [KEY=VALUE]"),
+            "List, set, or remove environment variable",
+            cmd("whoami / ver"),
+            "Current user / shell version",
+            cmd("history"),
+            "Command history (persisted across sessions)",
+            cmd("cls / clear"),
+            "Clear screen (shortcut: Ctrl+L)",
+            cmd("exit [code]"),
+            "Exit shell (alias: quit)",
+            cmd("Tab / Arrows / Esc"),
+            "Live suggestions (EN/CZ/RU keywords), arrows, Ctrl+Space",
+            cmd("Ctrl+C / Ctrl+D"),
+            "Interrupt line / end of input",
+            cmd("AltGr + |\\@#{}[]"),
+            "Full Czech keyboard support",
+            cmd("help"),
+            "Show this help",
+            sec("▸ OPERATORS"),
+            paint(">  /  >>", theme.secondary, color),
+            paint("<", theme.secondary, color),
+            paint("p1 | p2", theme.secondary, color),
+            paint("&&  /  ||  /  ;", theme.secondary, color),
+        ),
+        UiLang::Cz => format!(
+            "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}  presmerovani stdout (prepis / pripojeni)\n  {}  vstup ze souboru\n  {}  roura (funguje i pro vestavene prikazy!)\n  {}  zretezeni prikazu (uspech / chyba / vzdy)\n\n",
+            sec("▸ RYCHLOST & VIZUAL"),
+            cmd("bench [--runs N]"),
+            "Head-to-head test rust-cmd vs cmd.exe",
+            cmd("find <vzor> [cesta]"),
+            "Paralelni vyhledavani souboru (alias: fd)",
+            cmd("grep <text> [cesta]"),
+            "Paralelni hledani textu i z roury (alias: findstr)",
+            cmd("tree [cesta] [hloubka]"),
+            "Barevny strom adresaru",
+            cmd("dir [-s] [cesta]"),
+            "Stylova tabulka souboru / rekurzivni souhrn (alias: ls)",
+            cmd("theme [nazev]"),
+            "Zmeni tema (cyber, amber, matrix, nord)",
+            cmd("lang [auto|en|cz|ru]"),
+            "Zmeni jazyk rozhrani a napovedy (auto = jazyk Windows)",
+            cmd("sys"),
+            "Systemovy prehled (alias: sysinfo)",
+            sec("▸ SOUBORY A ADRESARE"),
+            cmd("cd [cesta]"),
+            "Zmeni nebo vypise adresar (podporuje /d)",
+            cmd("pwd"),
+            "Aktualni pracovni adresar",
+            cmd("type [-n] <soubor>"),
+            "Vypise soubor, volitelne s cisly radku (alias: cat)",
+            cmd("mkdir / rmdir [/s]"),
+            "Vytvori / smaze adresar (alias: md, rd)",
+            cmd("del / copy / move"),
+            "Smaze / zkopiruje / presune soubory",
+            cmd("echo <text>"),
+            "Vypise text (podporuje %PROMENNA% a %ERRORLEVEL%)",
+            sec("▸ SYSTEM A SESSION"),
+            cmd("set [KLIC=HODNOTA]"),
+            "Vypise, nastavi nebo smaze promennou",
+            cmd("whoami / ver"),
+            "Aktualni uzivatel / verze shellu",
+            cmd("history"),
+            "Historie prikazu (ulozena i mezi spustenimi)",
+            cmd("cls / clear"),
+            "Vycisti obrazovku (zkratka: Ctrl+L)",
+            cmd("exit [kod]"),
+            "Ukonci shell (alias: quit)",
+            cmd("Tab / Sipky / Esc"),
+            "Zive naseptavani (EN/CZ/RU slova), vyber sipkami, Ctrl+Space",
+            cmd("Ctrl+C / Ctrl+D"),
+            "Preruseni radku / konec vstupu",
+            cmd("AltGr + |\\@#{}[]"),
+            "Plna podpora ceske klavesnice",
+            cmd("help"),
+            "Zobrazi tuto napovedu",
+            sec("▸ OPERATORI"),
+            paint(">  /  >>", theme.secondary, color),
+            paint("<", theme.secondary, color),
+            paint("p1 | p2", theme.secondary, color),
+            paint("&&  /  ||  /  ;", theme.secondary, color),
+        ),
+        UiLang::Ru => format!(
+            "\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n{}{}\n\n{}\n  {}  перенаправление stdout (перезапись / дозапись)\n  {}  ввод из файла\n  {}  конвейер (работает и со встроенными командами!)\n  {}  цепочка команд (успех / ошибка / всегда)\n\n",
+            sec("▸ СКОРОСТЬ И ВИД"),
+            cmd("bench [--runs N]"),
+            "Сравнение rust-cmd vs cmd.exe",
+            cmd("find <шаблон> [путь]"),
+            "Параллельный поиск файлов (алиас: fd)",
+            cmd("grep <текст> [путь]"),
+            "Параллельный поиск текста и в потоке (алиас: findstr)",
+            cmd("tree [путь] [глубина]"),
+            "Цветное дерево каталогов",
+            cmd("dir [-s] [путь]"),
+            "Таблица файлов / рекурсивная сводка (алиас: ls)",
+            cmd("theme [имя]"),
+            "Смена темы (cyber, amber, matrix, nord)",
+            cmd("lang [auto|en|cz|ru]"),
+            "Смена языка интерфейса и подсказок (auto = язык Windows)",
+            cmd("sys"),
+            "Сводка системы (алиас: sysinfo)",
+            sec("▸ ФАЙЛЫ И КАТАЛОГИ"),
+            cmd("cd [путь]"),
+            "Сменить или показать каталог (поддержка /d)",
+            cmd("pwd"),
+            "Текущий рабочий каталог",
+            cmd("type [-n] <файл>"),
+            "Показать файл, опционально с номерами строк (cat)",
+            cmd("mkdir / rmdir [/s]"),
+            "Создать / удалить каталог (md, rd)",
+            cmd("del / copy / move"),
+            "Удалить / копировать / переместить файлы",
+            cmd("echo <текст>"),
+            "Вывести текст (%ПЕРЕМЕННАЯ% и %ERRORLEVEL%)",
+            sec("▸ СИСТЕМА И СЕССИЯ"),
+            cmd("set [КЛЮЧ=ЗНАЧЕНИЕ]"),
+            "Показать, задать или удалить переменную",
+            cmd("whoami / ver"),
+            "Текущий пользователь / версия оболочки",
+            cmd("history"),
+            "История команд (сохраняется между запусками)",
+            cmd("cls / clear"),
+            "Очистить экран (Ctrl+L)",
+            cmd("exit [код]"),
+            "Выйти из оболочки (алиас: quit)",
+            cmd("Tab / Стрелки / Esc"),
+            "Живые подсказки (EN/CZ/RU), стрелки, Ctrl+Space",
+            cmd("Ctrl+C / Ctrl+D"),
+            "Прервать строку / конец ввода",
+            cmd("AltGr + |\\@#{}[]"),
+            "Полная поддержка чешской раскладки",
+            cmd("help"),
+            "Показать эту справку",
+            sec("▸ ОПЕРАТОРЫ"),
+            paint(">  /  >>", theme.secondary, color),
+            paint("<", theme.secondary, color),
+            paint("p1 | p2", theme.secondary, color),
+            paint("&&  /  ||  /  ;", theme.secondary, color),
+        ),
+    }
 }
 
 fn clean_win_path(p: &str) -> String {

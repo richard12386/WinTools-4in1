@@ -6,10 +6,10 @@ Windows installer for **rust-cmd** and **rust-ps** — both **Classic** and **Ad
 
 | Item | Version | Description |
 |------|---------|-------------|
-| **rust-cmd** | `0.2.1` | Fast Rust replacement for `cmd.exe` with themes, history, and suggestions. |
-| **rust-cmd (Admin)** | `0.2.1` | Elevated `rust-cmd` shortcut (always launches as Administrator / UAC). |
-| **rust-ps** | `0.1.1` | Fast Rust shell with PowerShell-style syntax and instant startup. |
-| **rust-ps (Admin)** | `0.1.1` | Elevated `rust-ps` shortcut (always launches as Administrator / UAC). |
+| **rust-cmd** | `0.2.2` | Fast Rust replacement for `cmd.exe` with themes, history, and suggestions. |
+| **rust-cmd (Admin)** | `0.2.2` | Elevated `rust-cmd` shortcut (always launches as Administrator / UAC). |
+| **rust-ps** | `0.1.2` | Fast Rust shell with PowerShell-style syntax and instant startup. |
+| **rust-ps (Admin)** | `0.1.2` | Elevated `rust-ps` shortcut (always launches as Administrator / UAC). |
 
 ## Download
 

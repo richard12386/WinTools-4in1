@@ -85,6 +85,7 @@ extern "system" {
         lp_system_time: *mut SystemTime,
     ) -> i32;
     fn GetLocalTime(lp_system_time: *mut SystemTime);
+    fn GetUserDefaultUILanguage() -> u16;
 }
 
 #[link(name = "shell32")]
@@ -457,6 +458,96 @@ pub fn format_duration_colored(d: Duration, theme: &Theme, color: bool) -> Strin
         theme.err
     };
     paint(&txt, c, true)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiLang {
+    En,
+    Cz,
+    Ru,
+}
+
+impl UiLang {
+    pub fn detect_system() -> Self {
+        let lang_id = unsafe { GetUserDefaultUILanguage() };
+        match lang_id & 0x03FF {
+            0x05 | 0x1B => UiLang::Cz, // Czech / Slovak
+            0x19 => UiLang::Ru,        // Russian
+            _ => UiLang::En,           // English & all other languages
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "en" | "eng" | "english" => Some(UiLang::En),
+            "cz" | "cs" | "czech" => Some(UiLang::Cz),
+            "ru" | "rus" | "russian" => Some(UiLang::Ru),
+            _ => None,
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            UiLang::En => "en",
+            UiLang::Cz => "cz",
+            UiLang::Ru => "ru",
+        }
+    }
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            UiLang::En => "English",
+            UiLang::Cz => "Cestina",
+            UiLang::Ru => "Русский",
+        }
+    }
+
+    pub fn resolve(cli_override: Option<&str>, app_env_var: &str) -> (Self, bool) {
+        if let Some(raw) = cli_override {
+            if raw.trim().eq_ignore_ascii_case("auto") {
+                return (Self::detect_system(), true);
+            }
+            if let Some(l) = Self::parse(raw) {
+                return (l, false);
+            }
+        }
+        for var in [app_env_var, "WINTOOLS_LANG"] {
+            if let Ok(raw) = std::env::var(var) {
+                if raw.trim().eq_ignore_ascii_case("auto") {
+                    return (Self::detect_system(), true);
+                }
+                if let Some(l) = Self::parse(&raw) {
+                    return (l, false);
+                }
+            }
+        }
+        if let Some(path) = lang_pref_path() {
+            if let Ok(content) = std::fs::read_to_string(path) {
+                if let Some(l) = Self::parse(&content) {
+                    return (l, false);
+                }
+            }
+        }
+        (Self::detect_system(), true)
+    }
+}
+
+fn lang_pref_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("USERPROFILE").map(|p| std::path::PathBuf::from(p).join(".wintools_lang"))
+}
+
+pub fn save_lang_pref(pref: Option<UiLang>) {
+    let Some(path) = lang_pref_path() else {
+        return;
+    };
+    match pref {
+        Some(l) => {
+            let _ = std::fs::write(path, l.code());
+        }
+        None => {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 pub fn format_size(bytes: u64) -> String {

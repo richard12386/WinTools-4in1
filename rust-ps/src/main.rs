@@ -23,6 +23,7 @@ use parser::{
 };
 use term::{
     format_duration, format_duration_colored, is_stdout_tty, paint, paint_bold, Theme, ThemeName,
+    UiLang,
 };
 
 const MAX_HISTORY: usize = 500;
@@ -30,6 +31,7 @@ const MAX_HISTORY: usize = 500;
 struct CliArgs {
     command: Option<String>,
     dir: Option<String>,
+    lang: Option<String>,
     hold: bool,
 }
 
@@ -37,6 +39,7 @@ fn parse_cli_args() -> CliArgs {
     let mut out = CliArgs {
         command: None,
         dir: None,
+        lang: None,
         hold: false,
     };
     let args: Vec<String> = env::args().skip(1).collect();
@@ -48,6 +51,9 @@ fn parse_cli_args() -> CliArgs {
             break;
         } else if (low == "--dir" || low == "-dir") && i + 1 < args.len() {
             out.dir = Some(args[i + 1].clone());
+            i += 2;
+        } else if (low == "--lang" || low == "-lang") && i + 1 < args.len() {
+            out.lang = Some(args[i + 1].clone());
             i += 2;
         } else if low == "--hold" {
             out.hold = true;
@@ -80,10 +86,13 @@ fn main() {
 
     let history = load_history();
     let theme = ThemeName::PowerShell.theme();
+    let (lang, lang_auto) = UiLang::resolve(cli.lang.as_deref(), "RUST_PS_LANG");
     let interactive = term::is_interactive() && is_stdout_tty();
 
     let mut state = ShellState {
         theme,
+        lang,
+        lang_auto,
         history,
         path_cache,
         start_time: startup_start,
@@ -97,7 +106,14 @@ fn main() {
     if let Some(cmd_line) = cli.command {
         let code = run_line(&cmd_line, &mut state, interactive);
         if cli.hold && interactive {
-            println!("\nStiskni Enter pro zavreni okna...");
+            println!(
+                "\n{}",
+                match state.lang {
+                    UiLang::En => "Press Enter to close window...",
+                    UiLang::Cz => "Stiskni Enter pro zavreni okna...",
+                    UiLang::Ru => "Нажмите Enter, чтобы закрыть окно...",
+                }
+            );
             let mut tmp = String::new();
             let _ = io::stdin().lock().read_line(&mut tmp);
         }
@@ -105,7 +121,7 @@ fn main() {
     }
 
     let startup_elapsed = startup_start.elapsed();
-    print_banner(&state.theme, startup_elapsed, interactive, state.is_admin);
+    print_banner(&state.theme, startup_elapsed, interactive, state.is_admin, state.lang);
 
     loop {
         let (header, input_prompt) = if interactive {
@@ -128,6 +144,7 @@ fn main() {
             &state.path_cache,
             &state.theme,
             state.is_admin,
+            state.lang,
         ) {
             ReadResult::Line(s) => s,
             ReadResult::Eof => break,
@@ -262,39 +279,48 @@ enum ExecOutcome {
     Exit(i32),
 }
 
-fn print_banner(theme: &Theme, startup: std::time::Duration, color: bool, is_admin: bool) {
+fn print_banner(
+    theme: &Theme,
+    startup: std::time::Duration,
+    color: bool,
+    is_admin: bool,
+    lang: UiLang,
+) {
     let sep = paint(&"-".repeat(62), theme.border, color);
     let mode_badge = if is_admin {
         format!(" {}", paint_bold("[ADMIN]", theme.err, color))
     } else {
         String::new()
     };
+    let (theme_lbl, cmds_line, hint_line) = match lang {
+        UiLang::En => (
+            format!("theme: {}", theme.name.as_str()),
+            "Commands: help | bench (vs powershell.exe) | admin | lang | theme | exit",
+            "Hints: type a command or keyword (process, network, disk) | Tab/Arrows | Esc",
+        ),
+        UiLang::Cz => (
+            format!("tema: {}", theme.name.as_str()),
+            "Prikazy: help | bench (vs powershell.exe) | admin | lang | theme | exit",
+            "Naseptavani: pis prikaz nebo ceske slovo (proces, sit, disk) | Tab/Sipky | Esc",
+        ),
+        UiLang::Ru => (
+            format!("тема: {}", theme.name.as_str()),
+            "Команды: help | bench (vs powershell.exe) | admin | lang | theme | exit",
+            "Подсказки: команда или слово (процесс, сеть, диск) | Tab/Стрелки | Esc",
+        ),
+    };
     println!("{}", sep);
     println!(
         "  {} {}{}  |  {}  |  {} {}",
         paint_bold("RUST POWERSHELL", theme.accent, color),
-        paint("v0.1.1", theme.secondary, color),
+        paint("v0.1.2", theme.secondary, color),
         mode_badge,
-        paint(&format!("tema: {}", theme.name.as_str()), theme.muted, color),
+        paint(&theme_lbl, theme.muted, color),
         paint("start:", theme.muted, color),
         format_duration_colored(startup, theme, color)
     );
-    println!(
-        "  {}",
-        paint(
-            "Prikazy: help | bench (vs powershell.exe) | ps | admin | sys | exit",
-            theme.muted,
-            color
-        )
-    );
-    println!(
-        "  {}",
-        paint(
-            "Naseptavani: pis prikaz nebo ceske slovo (proces, sit, disk) | Tab/Sipky | Esc skryt",
-            theme.muted,
-            color
-        )
-    );
+    println!("  {}", paint(cmds_line, theme.muted, color));
+    println!("  {}", paint(hint_line, theme.muted, color));
     println!("{}\n", sep);
 }
 
