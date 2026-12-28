@@ -1,0 +1,10 @@
+[package]
+name = "rust-cmd"
+version = "0.2.0"
+edition = "2021"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
