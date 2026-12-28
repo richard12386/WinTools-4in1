@@ -20,6 +20,7 @@ namespace WinToolsInstaller
     public sealed class AppDescriptor
     {
         public string Id { get; set; }
+        public string BinaryId { get; set; }
         public string DisplayName { get; set; }
         public string Version { get; set; }
         public string IconResource { get; set; }
@@ -27,9 +28,7 @@ namespace WinToolsInstaller
         public long PayloadBytes { get; set; }
         public string DownloadUrl { get; set; }
         public string Sha256 { get; set; }
-        public bool HasAdminShortcut { get; set; }
-        public bool IsGuiApp { get; set; }
-        public bool IsCliApp { get; set; }
+        public bool IsAdminVariant { get; set; }
     }
 
     public sealed class InstallOptions
@@ -40,18 +39,16 @@ namespace WinToolsInstaller
         public bool AddToPath { get; set; }
         public bool CreateStartMenuShortcuts { get; set; }
         public bool CreateDesktopShortcuts { get; set; }
-        public bool CreateAdminShortcuts { get; set; }
         public SourceMode SourceMode { get; set; }
         public string Language { get; set; }
 
         public InstallOptions()
         {
             Scope = InstallScope.CurrentUser;
-            SelectedApps = new List<string> { "rust-cmd", "rust-ps", "fastlaunch", "pc-tidy" };
+            SelectedApps = new List<string> { "rust-cmd", "rust-cmd-admin", "rust-ps", "rust-ps-admin" };
             AddToPath = true;
             CreateStartMenuShortcuts = true;
             CreateDesktopShortcuts = false;
-            CreateAdminShortcuts = true;
             SourceMode = SourceMode.Offline;
             Language = "en";
         }
@@ -94,7 +91,6 @@ namespace WinToolsInstaller
         public bool NoPath { get; set; }
         public bool NoStartMenu { get; set; }
         public bool Desktop { get; set; }
-        public bool NoAdminShortcuts { get; set; }
         public bool SkipRegistry { get; set; }
         public string Scope { get; set; }
         public string InstallDir { get; set; }

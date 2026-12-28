@@ -5,14 +5,6 @@
 suite-installer/build/
 suite-installer/dist/
 
-# Python / PC-Tidy runtime & cache
-**/__pycache__/
-*.py[cod]
-pc-tidy/.pc-tidy/
-*.db
-*.db-wal
-*.db-shm
-
 # OS / Editor junk
 Thumbs.db
 Desktop.ini

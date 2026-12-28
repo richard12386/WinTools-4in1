@@ -77,7 +77,6 @@ namespace WinToolsInstaller
                     InstallDir = dir,
                     AddToPath = !cli.NoPath,
                     CreateStartMenuShortcuts = !cli.NoStartMenu,
-                    CreateAdminShortcuts = !cli.NoStartMenu && !cli.NoAdminShortcuts,
                     CreateDesktopShortcuts = cli.Desktop,
                     SourceMode = string.IsNullOrWhiteSpace(cli.SourceMode)
                         ? engine.DefaultSourceMode
@@ -139,10 +138,6 @@ namespace WinToolsInstaller
                 {
                     o.Desktop = true;
                 }
-                else if (low == "--no-admin-shortcuts")
-                {
-                    o.NoAdminShortcuts = true;
-                }
                 else if (low == "--skip-registry")
                 {
                     o.SkipRegistry = true;
@@ -184,11 +179,10 @@ namespace WinToolsInstaller
             Console.WriteLine("  --uninstall             Uninstall existing installation");
             Console.WriteLine("  --scope user|machine    Install for current user or all users");
             Console.WriteLine("  --dir <path>            Custom installation directory");
-            Console.WriteLine("  --apps <csv>            Comma-separated apps: rust-cmd,rust-ps,fastlaunch,pc-tidy");
+            Console.WriteLine("  --apps <csv>            Comma-separated items: rust-cmd,rust-cmd-admin,rust-ps,rust-ps-admin");
             Console.WriteLine("  --lang en|cz|ru         UI language (default: en)");
             Console.WriteLine("  --no-path               Do not modify PATH");
             Console.WriteLine("  --no-startmenu          Do not create Start Menu shortcuts");
-            Console.WriteLine("  --no-admin-shortcuts    Do not create Admin shortcuts for rust-cmd/rust-ps");
             Console.WriteLine("  --desktop               Create Desktop shortcuts");
             Console.WriteLine("  --source offline|hybrid|online   Payload source mode");
             Console.WriteLine("  --sources <json>        Custom sources.json (e.g. GitHub Releases URLs)");

@@ -33,7 +33,7 @@ namespace WinToolsInstaller
         {
             SuiteName = "WinTools 4-in-1 Suite";
             SuiteVersion = "1.0.0";
-            Publisher = "WinTools Suite";
+            Publisher = "richard12386";
             GithubRepo = "";
             DefaultSourceMode = SourceMode.Offline;
 
@@ -42,46 +42,42 @@ namespace WinToolsInstaller
                 new AppDescriptor
                 {
                     Id = "rust-cmd",
+                    BinaryId = "rust-cmd",
                     DisplayName = "rust-cmd",
                     Version = "0.2.0",
                     IconResource = "rust-cmd.ico",
                     AccentColor = Color.FromArgb(245, 158, 11),
-                    HasAdminShortcut = true,
-                    IsCliApp = true,
-                    IsGuiApp = false
+                    IsAdminVariant = false
+                },
+                new AppDescriptor
+                {
+                    Id = "rust-cmd-admin",
+                    BinaryId = "rust-cmd",
+                    DisplayName = "rust-cmd (Admin)",
+                    Version = "0.2.0",
+                    IconResource = "rust-cmd-admin.ico",
+                    AccentColor = Color.FromArgb(239, 68, 68),
+                    IsAdminVariant = true
                 },
                 new AppDescriptor
                 {
                     Id = "rust-ps",
+                    BinaryId = "rust-ps",
                     DisplayName = "rust-ps",
                     Version = "0.1.0",
                     IconResource = "rust-ps.ico",
                     AccentColor = Color.FromArgb(56, 189, 248),
-                    HasAdminShortcut = true,
-                    IsCliApp = true,
-                    IsGuiApp = false
+                    IsAdminVariant = false
                 },
                 new AppDescriptor
                 {
-                    Id = "fastlaunch",
-                    DisplayName = "fastlaunch",
+                    Id = "rust-ps-admin",
+                    BinaryId = "rust-ps",
+                    DisplayName = "rust-ps (Admin)",
                     Version = "0.1.0",
-                    IconResource = "fastlaunch.ico",
-                    AccentColor = Color.FromArgb(52, 211, 153),
-                    HasAdminShortcut = false,
-                    IsCliApp = true,
-                    IsGuiApp = false
-                },
-                new AppDescriptor
-                {
-                    Id = "pc-tidy",
-                    DisplayName = "PC-Tidy",
-                    Version = "1.0.0",
-                    IconResource = "pc_tidy.ico",
-                    AccentColor = Color.FromArgb(167, 139, 250),
-                    HasAdminShortcut = false,
-                    IsCliApp = true,
-                    IsGuiApp = true
+                    IconResource = "rust-ps-admin.ico",
+                    AccentColor = Color.FromArgb(248, 113, 113),
+                    IsAdminVariant = true
                 }
             };
 
@@ -162,14 +158,12 @@ namespace WinToolsInstaller
         {
             string json = null;
 
-            // 1) Explicit --sources path
             if (!string.IsNullOrEmpty(externalSourcesPath) && File.Exists(externalSourcesPath))
             {
                 json = File.ReadAllText(externalSourcesPath, Encoding.UTF8);
             }
             else
             {
-                // 2) Optional side-by-side sources.json next to setup exe (enables online GitHub mode without rebuilding)
                 string besideExe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sources.json");
                 if (File.Exists(besideExe))
                 {
@@ -177,7 +171,6 @@ namespace WinToolsInstaller
                 }
             }
 
-            // 3) Embedded sources.json resource
             if (string.IsNullOrEmpty(json))
             {
                 Assembly asm = Assembly.GetExecutingAssembly();
@@ -218,7 +211,7 @@ namespace WinToolsInstaller
                     foreach (AppDescriptor app in Apps)
                     {
                         object entryObj;
-                        if (appsMap.TryGetValue(app.Id, out entryObj) && entryObj is Dictionary<string, object>)
+                        if (appsMap.TryGetValue(app.BinaryId, out entryObj) && entryObj is Dictionary<string, object>)
                         {
                             Dictionary<string, object> entry = (Dictionary<string, object>)entryObj;
                             string v;
@@ -244,7 +237,7 @@ namespace WinToolsInstaller
                     {
                         foreach (AppDescriptor app in Apps)
                         {
-                            string prefix = "apps/" + app.Id + "/";
+                            string prefix = "apps/" + app.BinaryId + "/";
                             long total = 0;
                             foreach (ZipArchiveEntry e in zip.Entries)
                             {
@@ -306,10 +299,30 @@ namespace WinToolsInstaller
             if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir))
                 return found;
 
-            if (File.Exists(Path.Combine(installDir, "bin", "rust-cmd.exe"))) found.Add("rust-cmd");
-            if (File.Exists(Path.Combine(installDir, "bin", "rust-ps.exe"))) found.Add("rust-ps");
-            if (File.Exists(Path.Combine(installDir, "bin", "fastlaunch.exe"))) found.Add("fastlaunch");
-            if (File.Exists(Path.Combine(installDir, "pc-tidy", "PC-Tidy.exe"))) found.Add("pc-tidy");
+            InstalledReceipt receipt = ReadReceipt(installDir);
+            if (receipt != null && receipt.InstalledApps != null)
+            {
+                foreach (string id in receipt.InstalledApps)
+                {
+                    if (string.Equals(id, "rust-cmd", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(id, "rust-cmd-admin", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (File.Exists(Path.Combine(installDir, "bin", "rust-cmd.exe")))
+                            found.Add(id);
+                    }
+                    else if (string.Equals(id, "rust-ps", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(id, "rust-ps-admin", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (File.Exists(Path.Combine(installDir, "bin", "rust-ps.exe")))
+                            found.Add(id);
+                    }
+                }
+            }
+            else
+            {
+                if (File.Exists(Path.Combine(installDir, "bin", "rust-cmd.exe"))) found.Add("rust-cmd");
+                if (File.Exists(Path.Combine(installDir, "bin", "rust-ps.exe"))) found.Add("rust-ps");
+            }
 
             return found;
         }
@@ -331,7 +344,6 @@ namespace WinToolsInstaller
             Directory.CreateDirectory(binDir);
             Directory.CreateDirectory(iconsDir);
 
-            // Preserve any existing receipt state so updating/adding apps keeps track of everything
             InstalledReceipt existing = ReadReceipt(installDir);
             InstalledReceipt receipt = existing ?? new InstalledReceipt();
             receipt.SuiteVersion = SuiteVersion;
@@ -340,35 +352,49 @@ namespace WinToolsInstaller
             receipt.Language = lang;
             receipt.InstalledAtUtc = DateTime.UtcNow.ToString("o");
 
-            // Extract shared icons (admin icons + installer icon)
             ExtractSharedIcons(iconsDir, log);
 
-            int totalApps = opts.SelectedApps.Count;
-            int idx = 0;
+            // Deduplicate underlying binaries (rust-cmd.exe / rust-ps.exe)
+            List<AppDescriptor> uniqueBinaries = new List<AppDescriptor>();
+            HashSet<string> seenBinaryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (string appId in opts.SelectedApps)
             {
-                idx++;
                 AppDescriptor app = FindApp(appId);
                 if (app == null) continue;
+                if (seenBinaryIds.Add(app.BinaryId))
+                {
+                    uniqueBinaries.Add(app);
+                }
+                if (!receipt.InstalledApps.Contains(app.Id))
+                {
+                    receipt.InstalledApps.Add(app.Id);
+                }
+            }
 
-                int pct = 10 + (int)((idx - 1) * 60.0 / Math.Max(1, totalApps));
+            int totalBins = uniqueBinaries.Count;
+            int idx = 0;
+
+            foreach (AppDescriptor bin in uniqueBinaries)
+            {
+                idx++;
+                int pct = 12 + (int)((idx - 1) * 58.0 / Math.Max(1, totalBins));
                 bool installedOnline = false;
 
                 if ((opts.SourceMode == SourceMode.Online || opts.SourceMode == SourceMode.Hybrid) &&
-                    !string.IsNullOrWhiteSpace(app.DownloadUrl))
+                    !string.IsNullOrWhiteSpace(bin.DownloadUrl))
                 {
                     try
                     {
-                        Report(progress, log, pct, Localization.T(lang, "stage_download", app.DisplayName), app.DownloadUrl);
-                        DownloadAndInstallApp(app, installDir, binDir, lang, progress, log);
+                        Report(progress, log, pct, Localization.T(lang, "stage_download", bin.BinaryId), bin.DownloadUrl);
+                        DownloadAndInstallBinary(bin, binDir, lang, log);
                         installedOnline = true;
                     }
                     catch (Exception ex)
                     {
                         if (opts.SourceMode == SourceMode.Online)
                         {
-                            throw new InvalidOperationException("Online download failed for " + app.DisplayName + ": " + ex.Message, ex);
+                            throw new InvalidOperationException("Online download failed for " + bin.BinaryId + ": " + ex.Message, ex);
                         }
                         if (log != null) log("  [fallback] Online download unavailable (" + ex.Message + "), using offline bundle.");
                     }
@@ -376,13 +402,8 @@ namespace WinToolsInstaller
 
                 if (!installedOnline)
                 {
-                    Report(progress, log, pct, Localization.T(lang, "stage_extract", app.DisplayName), app.Version);
-                    ExtractAppFromPayload(app, installDir, binDir, log);
-                }
-
-                if (!receipt.InstalledApps.Contains(app.Id))
-                {
-                    receipt.InstalledApps.Add(app.Id);
+                    Report(progress, log, pct, Localization.T(lang, "stage_extract", bin.BinaryId), bin.Version);
+                    ExtractBinaryFromPayload(bin.BinaryId, binDir, log);
                 }
             }
 
@@ -429,7 +450,6 @@ namespace WinToolsInstaller
                 receipt.RegistryWritten = true;
             }
 
-            // Write receipt
             WriteReceipt(installDir, receipt);
 
             Report(progress, log, 100, Localization.T(lang, "stage_done"), "");
@@ -511,7 +531,6 @@ namespace WinToolsInstaller
                 StringComparison.OrdinalIgnoreCase);
 
             TryDeleteDirectory(Path.Combine(fullDir, "bin"), log);
-            TryDeleteDirectory(Path.Combine(fullDir, "pc-tidy"), log);
             TryDeleteDirectory(Path.Combine(fullDir, "icons"), log);
             TryDeleteFile(Path.Combine(fullDir, ReceiptFileName), log);
 
@@ -551,7 +570,7 @@ namespace WinToolsInstaller
             if (log != null) log("Extracted suite icons -> " + iconsDir);
         }
 
-        private void ExtractAppFromPayload(AppDescriptor app, string installDir, string binDir, Action<string> log)
+        private void ExtractBinaryFromPayload(string binaryId, string binDir, Action<string> log)
         {
             Assembly asm = Assembly.GetExecutingAssembly();
             using (Stream s = asm.GetManifestResourceStream("payload.zip"))
@@ -561,7 +580,7 @@ namespace WinToolsInstaller
                     throw new InvalidOperationException("Embedded offline payload.zip is missing from installer.");
                 }
 
-                string prefix = "apps/" + app.Id + "/";
+                string prefix = "apps/" + binaryId + "/";
                 int extractedCount = 0;
 
                 using (ZipArchive zip = new ZipArchive(s, ZipArchiveMode.Read, true))
@@ -573,16 +592,7 @@ namespace WinToolsInstaller
                         string rel = normName.Substring(prefix.Length).Replace('/', '\\');
                         if (string.IsNullOrEmpty(rel) || rel.EndsWith("\\")) continue;
 
-                        string dest;
-                        if (app.Id == "pc-tidy")
-                        {
-                            dest = Path.Combine(installDir, "pc-tidy", rel);
-                        }
-                        else
-                        {
-                            dest = Path.Combine(binDir, rel);
-                        }
-
+                        string dest = Path.Combine(binDir, rel);
                         ExtractEntrySafe(entry, dest);
                         extractedCount++;
                     }
@@ -590,99 +600,48 @@ namespace WinToolsInstaller
 
                 if (extractedCount == 0)
                 {
-                    throw new InvalidOperationException("No files found in payload.zip for " + app.Id);
+                    throw new InvalidOperationException("No files found in payload.zip for " + binaryId);
                 }
 
-                if (app.Id == "pc-tidy")
-                {
-                    WritePcTidyBinWrappers(binDir);
-                }
-
-                if (log != null) log("Installed " + app.DisplayName + " (" + extractedCount + " files)");
+                if (log != null) log("Installed " + binaryId + ".exe (" + extractedCount + " files)");
             }
         }
 
-        private void DownloadAndInstallApp(
-            AppDescriptor app,
-            string installDir,
+        private void DownloadAndInstallBinary(
+            AppDescriptor bin,
             string binDir,
             string lang,
-            Action<ProgressInfo> progress,
             Action<string> log)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            string tempFile = Path.Combine(Path.GetTempPath(), "wintools-" + app.Id + "-" + Guid.NewGuid().ToString("N"));
+            string tempFile = Path.Combine(Path.GetTempPath(), "wintools-" + bin.BinaryId + "-" + Guid.NewGuid().ToString("N"));
 
             try
             {
                 using (WebClient wc = new WebClient())
                 {
                     wc.Headers[HttpRequestHeader.UserAgent] = "WinTools-4in1-Setup/" + SuiteVersion;
-                    wc.DownloadFile(app.DownloadUrl, tempFile);
+                    wc.DownloadFile(bin.DownloadUrl, tempFile);
                 }
 
-                if (!string.IsNullOrWhiteSpace(app.Sha256))
+                if (!string.IsNullOrWhiteSpace(bin.Sha256))
                 {
-                    if (log != null) log(Localization.T(lang, "stage_verify", app.DisplayName));
+                    if (log != null) log(Localization.T(lang, "stage_verify", bin.BinaryId));
                     string actual = ComputeSha256(tempFile);
-                    if (!string.Equals(actual, app.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                    if (!string.Equals(actual, bin.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new InvalidOperationException("SHA-256 mismatch for " + app.DisplayName);
+                        throw new InvalidOperationException("SHA-256 mismatch for " + bin.BinaryId);
                     }
                 }
 
-                if (app.DownloadUrl.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    string targetDir = app.Id == "pc-tidy" ? Path.Combine(installDir, "pc-tidy") : binDir;
-                    string fullTargetRoot = Path.GetFullPath(targetDir).TrimEnd('\\') + "\\";
-                    using (ZipArchive zip = ZipFile.OpenRead(tempFile))
-                    {
-                        foreach (ZipArchiveEntry entry in zip.Entries)
-                        {
-                            string normName = entry.FullName.Replace('\\', '/');
-                            if (string.IsNullOrEmpty(normName) || normName.EndsWith("/")) continue;
-                            string rel = normName.Replace('/', '\\');
-                            string dest = Path.GetFullPath(Path.Combine(targetDir, rel));
-                            if (!dest.StartsWith(fullTargetRoot, StringComparison.OrdinalIgnoreCase))
-                            {
-                                throw new InvalidOperationException("Blocked unsafe archive entry: " + entry.FullName);
-                            }
-                            ExtractEntrySafe(entry, dest);
-                        }
-                    }
-                }
-                else
-                {
-                    string fileName = app.Id + ".exe";
-                    string dest = Path.Combine(binDir, fileName);
-                    File.Copy(tempFile, dest, true);
-                }
-
-                if (app.Id == "pc-tidy")
-                {
-                    WritePcTidyBinWrappers(binDir);
-                }
-                if (log != null) log("Downloaded & installed " + app.DisplayName + " from " + app.DownloadUrl);
+                string dest = Path.Combine(binDir, bin.BinaryId + ".exe");
+                File.Copy(tempFile, dest, true);
+                if (log != null) log("Downloaded & installed " + bin.BinaryId + ".exe from " + bin.DownloadUrl);
             }
             finally
             {
                 TryDeleteFile(tempFile, null);
             }
-        }
-
-        private static void WritePcTidyBinWrappers(string binDir)
-        {
-            string cmdWrapper =
-                "@echo off\r\n" +
-                "setlocal\r\n" +
-                "call \"%~dp0..\\pc-tidy\\pc-tidy.cmd\" %*\r\n";
-            File.WriteAllText(Path.Combine(binDir, "pc-tidy.cmd"), cmdWrapper, new UTF8Encoding(false));
-
-            string psWrapper =
-                "$target = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..\\pc-tidy\\pc-tidy.ps1'\r\n" +
-                "& $target @args\r\n" +
-                "exit $LASTEXITCODE\r\n";
-            File.WriteAllText(Path.Combine(binDir, "pc-tidy.ps1"), psWrapper, new UTF8Encoding(false));
         }
 
         private void CreateShortcuts(
@@ -709,65 +668,38 @@ namespace WinToolsInstaller
                 if (appId == "rust-cmd")
                 {
                     string exe = Path.Combine(binDir, "rust-cmd.exe");
+                    if (opts.CreateStartMenuShortcuts)
+                        AddShortcut(receipt, Path.Combine(smDir, "rust-cmd.lnk"), exe, "", userHome, "rust-cmd Shell", exe, 0, false, log);
+                    if (opts.CreateDesktopShortcuts)
+                        AddShortcut(receipt, Path.Combine(deskDir, "rust-cmd.lnk"), exe, "", userHome, "rust-cmd Shell", exe, 0, false, log);
+                }
+                else if (appId == "rust-cmd-admin")
+                {
+                    string exe = Path.Combine(binDir, "rust-cmd.exe");
                     string adminIco = Path.Combine(iconsDir, "rust-cmd-admin.ico");
                     if (!File.Exists(adminIco)) adminIco = exe;
-
                     if (opts.CreateStartMenuShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(smDir, "rust-cmd.lnk"), exe, "", userHome, "rust-cmd Shell", exe, 0, false, log);
-                        if (opts.CreateAdminShortcuts)
-                        {
-                            AddShortcut(receipt, Path.Combine(smDir, "rust-cmd (Admin).lnk"), exe, "", userHome, "rust-cmd Shell (Administrator)", adminIco, 0, true, log);
-                        }
-                    }
+                        AddShortcut(receipt, Path.Combine(smDir, "rust-cmd (Admin).lnk"), exe, "", userHome, "rust-cmd Shell (Administrator)", adminIco, 0, true, log);
                     if (opts.CreateDesktopShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(deskDir, "rust-cmd.lnk"), exe, "", userHome, "rust-cmd Shell", exe, 0, false, log);
-                    }
+                        AddShortcut(receipt, Path.Combine(deskDir, "rust-cmd (Admin).lnk"), exe, "", userHome, "rust-cmd Shell (Administrator)", adminIco, 0, true, log);
                 }
                 else if (appId == "rust-ps")
                 {
                     string exe = Path.Combine(binDir, "rust-ps.exe");
+                    if (opts.CreateStartMenuShortcuts)
+                        AddShortcut(receipt, Path.Combine(smDir, "rust-ps.lnk"), exe, "", userHome, "rust-ps Shell", exe, 0, false, log);
+                    if (opts.CreateDesktopShortcuts)
+                        AddShortcut(receipt, Path.Combine(deskDir, "rust-ps.lnk"), exe, "", userHome, "rust-ps Shell", exe, 0, false, log);
+                }
+                else if (appId == "rust-ps-admin")
+                {
+                    string exe = Path.Combine(binDir, "rust-ps.exe");
                     string adminIco = Path.Combine(iconsDir, "rust-ps-admin.ico");
                     if (!File.Exists(adminIco)) adminIco = exe;
-
                     if (opts.CreateStartMenuShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(smDir, "rust-ps.lnk"), exe, "", userHome, "rust-ps Shell", exe, 0, false, log);
-                        if (opts.CreateAdminShortcuts)
-                        {
-                            AddShortcut(receipt, Path.Combine(smDir, "rust-ps (Admin).lnk"), exe, "", userHome, "rust-ps Shell (Administrator)", adminIco, 0, true, log);
-                        }
-                    }
+                        AddShortcut(receipt, Path.Combine(smDir, "rust-ps (Admin).lnk"), exe, "", userHome, "rust-ps Shell (Administrator)", adminIco, 0, true, log);
                     if (opts.CreateDesktopShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(deskDir, "rust-ps.lnk"), exe, "", userHome, "rust-ps Shell", exe, 0, false, log);
-                    }
-                }
-                else if (appId == "fastlaunch")
-                {
-                    string exe = Path.Combine(binDir, "fastlaunch.exe");
-                    if (opts.CreateStartMenuShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(smDir, "fastlaunch.lnk"), exe, "", userHome, "fastlaunch App Launcher", exe, 0, false, log);
-                    }
-                    if (opts.CreateDesktopShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(deskDir, "fastlaunch.lnk"), exe, "", userHome, "fastlaunch App Launcher", exe, 0, false, log);
-                    }
-                }
-                else if (appId == "pc-tidy")
-                {
-                    string pcTidyDir = Path.Combine(installDir, "pc-tidy");
-                    string exe = Path.Combine(pcTidyDir, "PC-Tidy.exe");
-                    if (opts.CreateStartMenuShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(smDir, "PC-Tidy.lnk"), exe, "", pcTidyDir, "PC-Tidy Disk Analyzer & File Organizer", exe, 0, false, log);
-                    }
-                    if (opts.CreateDesktopShortcuts)
-                    {
-                        AddShortcut(receipt, Path.Combine(deskDir, "PC-Tidy.lnk"), exe, "", pcTidyDir, "PC-Tidy Disk Analyzer & File Organizer", exe, 0, false, log);
-                    }
+                        AddShortcut(receipt, Path.Combine(deskDir, "rust-ps (Admin).lnk"), exe, "", userHome, "rust-ps Shell (Administrator)", adminIco, 0, true, log);
                 }
             }
 

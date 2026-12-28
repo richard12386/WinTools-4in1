@@ -30,7 +30,6 @@ namespace WinToolsInstaller
         private InstallScope _scope;
         private bool _userEditedDir;
         private bool _isBusy;
-        private bool _lastInstallIncludedPcTidy;
         private string _lastInstallDir;
 
         // Header controls
@@ -57,7 +56,6 @@ namespace WinToolsInstaller
         private Label _lblSectionOptions;
         private CheckBox _chkPath;
         private CheckBox _chkStartMenu;
-        private CheckBox _chkAdminShortcuts;
         private CheckBox _chkDesktop;
 
         // Progress / Done view
@@ -69,7 +67,6 @@ namespace WinToolsInstaller
         private TextBox _txtLog;
         private Label _lblFinishNote;
         private Button _btnOpenFolder;
-        private Button _btnLaunchPcTidy;
 
         // Footer bar
         private Panel _pnlFooter;
@@ -372,7 +369,7 @@ namespace WinToolsInstaller
             Panel optBox = new Panel
             {
                 Location = new Point(24, 446),
-                Size = new Size(732, 114),
+                Size = new Size(732, 92),
                 BackColor = BgCard
             };
             optBox.Paint += (s, e) =>
@@ -384,18 +381,11 @@ namespace WinToolsInstaller
             };
 
             _chkPath = CreateCheckBox(16, 12, 700, true);
-            _chkStartMenu = CreateCheckBox(16, 38, 700, true);
-            _chkAdminShortcuts = CreateCheckBox(36, 62, 680, true);
-            _chkDesktop = CreateCheckBox(16, 86, 700, false);
-
-            _chkStartMenu.CheckedChanged += (s, e) =>
-            {
-                _chkAdminShortcuts.Enabled = _chkStartMenu.Checked;
-            };
+            _chkStartMenu = CreateCheckBox(16, 36, 700, true);
+            _chkDesktop = CreateCheckBox(16, 60, 700, false);
 
             optBox.Controls.Add(_chkPath);
             optBox.Controls.Add(_chkStartMenu);
-            optBox.Controls.Add(_chkAdminShortcuts);
             optBox.Controls.Add(_chkDesktop);
 
             _pnlConfig.Controls.Add(_lblSectionApps);
@@ -481,18 +471,6 @@ namespace WinToolsInstaller
                 }
             };
 
-            _btnLaunchPcTidy = CreateButton(230, 508, 190, 36, AccentGreen, Color.FromArgb(15, 23, 42), AccentGreen);
-            _btnLaunchPcTidy.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-            _btnLaunchPcTidy.Visible = false;
-            _btnLaunchPcTidy.Click += (s, e) =>
-            {
-                string exe = Path.Combine(_lastInstallDir ?? "", "pc-tidy", "PC-Tidy.exe");
-                if (File.Exists(exe))
-                {
-                    Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
-                }
-            };
-
             _pnlProgress.Controls.Add(_lblProgressTitle);
             _pnlProgress.Controls.Add(_lblProgressStage);
             _pnlProgress.Controls.Add(_progressBar);
@@ -500,7 +478,6 @@ namespace WinToolsInstaller
             _pnlProgress.Controls.Add(_txtLog);
             _pnlProgress.Controls.Add(_lblFinishNote);
             _pnlProgress.Controls.Add(_btnOpenFolder);
-            _pnlProgress.Controls.Add(_btnLaunchPcTidy);
 
             Controls.Add(_pnlProgress);
             Controls.Add(_pnlConfig);
@@ -528,7 +505,6 @@ namespace WinToolsInstaller
             if (_cli.NoPath) _chkPath.Checked = false;
             if (_cli.NoStartMenu) _chkStartMenu.Checked = false;
             if (_cli.Desktop) _chkDesktop.Checked = true;
-            if (_cli.NoAdminShortcuts) _chkAdminShortcuts.Checked = false;
         }
 
         private void OnFormShown(object sender, EventArgs e)
@@ -584,12 +560,10 @@ namespace WinToolsInstaller
 
             _chkPath.Text = Localization.T(_lang, "opt_path");
             _chkStartMenu.Text = Localization.T(_lang, "opt_startmenu");
-            _chkAdminShortcuts.Text = Localization.T(_lang, "opt_admin_shortcuts");
             _chkDesktop.Text = Localization.T(_lang, "opt_desktop");
 
             _lblLogTitle.Text = Localization.T(_lang, "lbl_log");
             _btnOpenFolder.Text = Localization.T(_lang, "btn_open_folder");
-            _btnLaunchPcTidy.Text = Localization.T(_lang, "btn_launch_pctidy");
             _btnBack.Text = Localization.T(_lang, "btn_back");
             _btnClose.Text = Localization.T(_lang, "btn_close");
 
@@ -597,9 +571,9 @@ namespace WinToolsInstaller
             {
                 string descKey = "app_" + kv.Key.Replace('-', '_') + "_desc";
                 kv.Value.DescriptionText = Localization.T(_lang, descKey);
-                kv.Value.TypeBadgeText = kv.Value.Descriptor.IsGuiApp
-                    ? Localization.T(_lang, "badge_gui_cli")
-                    : Localization.T(_lang, "badge_cli");
+                kv.Value.TypeBadgeText = kv.Value.Descriptor.IsAdminVariant
+                    ? Localization.T(_lang, "badge_admin")
+                    : Localization.T(_lang, "badge_classic");
                 kv.Value.InstalledBadgeText = Localization.T(_lang, "badge_installed");
                 kv.Value.Invalidate();
             }
@@ -796,7 +770,6 @@ namespace WinToolsInstaller
                 if (!_chkPath.Checked) args.Add("--no-path");
                 if (!_chkStartMenu.Checked) args.Add("--no-startmenu");
                 if (_chkDesktop.Checked) args.Add("--desktop");
-                if (!_chkAdminShortcuts.Checked) args.Add("--no-admin-shortcuts");
             }
             if (!string.IsNullOrWhiteSpace(_cli.SourceMode))
             {
@@ -833,7 +806,6 @@ namespace WinToolsInstaller
             _btnBack.Visible = false;
             _btnClose.Visible = true;
             _btnOpenFolder.Visible = false;
-            _btnLaunchPcTidy.Visible = false;
             _lblFinishNote.Visible = false;
             RefreshInstalledBadges();
             UpdateActionButtons();
@@ -846,7 +818,6 @@ namespace WinToolsInstaller
             _btnUninstall.Visible = false;
             _btnBack.Visible = false;
             _btnOpenFolder.Visible = false;
-            _btnLaunchPcTidy.Visible = false;
             _lblFinishNote.Visible = false;
             _btnClose.Visible = false;
             _btnPrimary.Enabled = false;
@@ -870,14 +841,12 @@ namespace WinToolsInstaller
                 SelectedApps = GetSelectedAppIds(),
                 AddToPath = _chkPath.Checked,
                 CreateStartMenuShortcuts = _chkStartMenu.Checked,
-                CreateAdminShortcuts = _chkStartMenu.Checked && _chkAdminShortcuts.Checked,
                 CreateDesktopShortcuts = _chkDesktop.Checked,
                 SourceMode = GetEffectiveSourceMode(),
                 Language = _lang
             };
 
             _lastInstallDir = opts.InstallDir;
-            _lastInstallIncludedPcTidy = opts.SelectedApps.Contains("pc-tidy");
 
             ShowProgressView(Localization.T(_lang, "progress_title_install"));
 
@@ -904,7 +873,6 @@ namespace WinToolsInstaller
                         _lblFinishNote.Text = Localization.T(_lang, "note_restart_shell");
                         _lblFinishNote.Visible = opts.AddToPath;
                         _btnOpenFolder.Visible = true;
-                        _btnLaunchPcTidy.Visible = _lastInstallIncludedPcTidy;
                         _btnBack.Visible = true;
                         _btnPrimary.Enabled = true;
                         _btnPrimary.Text = Localization.T(_lang, "btn_finish");

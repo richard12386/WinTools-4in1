@@ -14,16 +14,6 @@
       "version": "0.1.0",
       "downloadUrl": "https://github.com/richard12386/WinTools-4in1/releases/latest/download/rust-ps.exe",
       "sha256": "38d727806c995153386cf8a09417e4381ed08bf83f9686766afc51f39387dd48"
-    },
-    "fastlaunch": {
-      "version": "0.1.0",
-      "downloadUrl": "https://github.com/richard12386/WinTools-4in1/releases/latest/download/fastlaunch.exe",
-      "sha256": "6a98671d8824264055b2a2e8542cfbddc74bb3b47b7d320a12623512b2ef5383"
-    },
-    "pc-tidy": {
-      "version": "1.0.0",
-      "downloadUrl": "https://github.com/richard12386/WinTools-4in1/releases/latest/download/pc-tidy.zip",
-      "sha256": "73f594f00e8419d689e7d78d02a1170c34fe0fa09e9893b6c597533cb4aec3a2"
     }
   }
 }
